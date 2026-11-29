@@ -249,7 +249,7 @@ fn window(runtime: &Runtime, simulate: bool) -> Result<(), String> {
     } = viewer;
     drop(source);
     if !simulate {
-        runtime.block_on(tokio::time::sleep(Duration::from_millis(400)));
+        let_bluetooth_finish(runtime);
     }
     if let Some(problem) = problem {
         return Err(problem);
@@ -443,5 +443,28 @@ impl ApplicationHandler for Viewer<'_> {
             ControlFlow::Poll
         });
         display.window.request_redraw();
+    }
+}
+
+/// Waits a moment so the Bluetooth task, told to stop, can disconnect cleanly.
+fn let_bluetooth_finish(runtime: &Runtime) {
+    // The timer has to be made inside the runtime, so it is made inside the block.
+    runtime.block_on(async { tokio::time::sleep(Duration::from_millis(400)).await });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_wait_at_exit_runs_from_a_thread_outside_the_runtime() {
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(1)
+            .enable_all()
+            .build()
+            .unwrap();
+        let before = Instant::now();
+        let_bluetooth_finish(&runtime);
+        assert!(before.elapsed() >= Duration::from_millis(300));
     }
 }

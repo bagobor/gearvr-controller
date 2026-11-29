@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 use gearvr_controller::ble::{self, Event};
 use gearvr_controller::sim::Simulator;
 use ratatui::crossterm::event::{self, KeyCode, KeyEventKind, KeyModifiers};
+use tokio::runtime::Runtime;
 use tokio::sync::mpsc::Receiver;
 
 use app::{App, Link};
@@ -119,7 +120,7 @@ fn main() -> ExitCode {
 
     // The source is gone, which tells the Bluetooth task to stop; give it a moment to disconnect cleanly.
     if !simulate {
-        runtime.block_on(tokio::time::sleep(Duration::from_millis(400)));
+        let_bluetooth_finish(&runtime);
     }
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -192,5 +193,28 @@ fn run_plain(mut source: Source) -> io::Result<()> {
         }
         out.flush()?;
         std::thread::sleep(Duration::from_millis(250));
+    }
+}
+
+/// Waits a moment so the Bluetooth task, told to stop, can disconnect cleanly.
+fn let_bluetooth_finish(runtime: &Runtime) {
+    // The timer has to be made inside the runtime, so it is made inside the block.
+    runtime.block_on(async { tokio::time::sleep(Duration::from_millis(400)).await });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_wait_at_exit_runs_from_a_thread_outside_the_runtime() {
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(1)
+            .enable_all()
+            .build()
+            .unwrap();
+        let before = Instant::now();
+        let_bluetooth_finish(&runtime);
+        assert!(before.elapsed() >= Duration::from_millis(300));
     }
 }
