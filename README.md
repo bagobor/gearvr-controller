@@ -195,43 +195,9 @@ Without the feature the crate also builds for WebAssembly. `Event`, the type the
 connection reports with, stays available, so another transport can report the same way.
 The graphical demo's web page does exactly that.
 
-## How the controller talks
-
-| | |
-|---|---|
-| Advertised name | `Gear VR Controller(XXXX)` |
-| Service | `4f63756c-7573-2054-6872-65656d6f7465` |
-| Data (notify) | `c8c51726-81bc-483b-a052-f7a14ea3d281` |
-| Commands (write) | `c8c51726-81bc-483b-a052-f7a14ea3d282` |
-| Battery | standard battery service, `0x2A19` |
-
-Commands are two bytes:
-
-| Bytes | Meaning |
-|---|---|
-| `01 00` | Start sending data ("sensor mode") |
-| `00 00` | Stop sending data |
-| `04 00` | Keep-alive |
-| `08 00` | "VR mode". It does not work from a computer, so nothing here uses it |
-
-In sensor mode the controller sends a 60-byte packet about 69 times a second. Values are
-little-endian.
-
-| Bytes | Content |
-|---|---|
-| 0–15 | Motion sample 1: `u32` time in µs, then accelerometer x y z and gyroscope x y z as `i16` |
-| 16–31 | Motion sample 2, same layout, about 4850 µs later |
-| 32–47 | Motion sample 3 |
-| 48–53 | Magnetometer as `i16`, stored in y, x, z order |
-| 54–56 | Touchpad: two 10-bit numbers, x then y, 0–315; both 0 means not touched |
-| 57 | Temperature |
-| 58 | Buttons: 1 trigger, 2 home, 4 back, 8 touchpad click, 16 volume up, 32 volume down. 64 is set while nothing is pressed |
-| 59 | Unknown |
-
-Scale factors: accelerometer × 9.80665 / 2048 gives m/s², gyroscope × 0.017453292 / 14.285
-gives rad/s, magnetometer × 0.06 gives µT.
-
-Axes: x points right, y points forward out of the tip, z points up out of the touchpad face.
+The controller's protocol (the Bluetooth service, the commands and the layout of the
+60-byte data packet) is described in
+[How the controller talks](https://github.com/bagobor/gearvr-controller/blob/main/docs/protocol.md).
 
 ## Things to know
 
@@ -243,9 +209,9 @@ Axes: x points right, y points forward out of the tip, z points up out of the to
 - **Heading drifts.** Pitch and roll are anchored by gravity, but nothing anchors the
   heading, so it wanders slowly. Recenter when it matters. The magnetometer could fix this
   but its readings are uncalibrated, so it is not used.
-- **The model's handedness is assumed.** The axis directions above match other open
-  implementations and a captured packet, but have not been checked by eye against the real
-  controller. If the picture turns the wrong way, that is where to look.
+- **The model's handedness is assumed.** The axis directions the library uses match other
+  open implementations and a captured packet, but have not been checked by eye against the
+  real controller. If the picture turns the wrong way, that is where to look.
 
 ## Development
 
