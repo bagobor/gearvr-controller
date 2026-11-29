@@ -198,6 +198,9 @@ The graphical demo's web page does exactly that.
 The controller's protocol (the Bluetooth service, the commands and the layout of the
 60-byte data packet) is described in
 [How the controller talks](https://github.com/bagobor/gearvr-controller/blob/main/docs/protocol.md).
+How the library is put together, and how data gets from the controller to your program,
+is drawn in
+[Architecture](https://github.com/bagobor/gearvr-controller/blob/main/docs/architecture.md).
 
 ## Things to know
 
