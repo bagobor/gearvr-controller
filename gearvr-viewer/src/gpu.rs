@@ -1,5 +1,7 @@
-//! Drawing with wgpu. The same renderer serves the window and the off-screen picture.
+//! Drawing with wgpu. The same renderer serves the window, the web page's canvas and the
+//! off-screen picture.
 
+#[cfg(not(target_arch = "wasm32"))]
 use std::sync::mpsc;
 
 use crate::mesh::{rgb, Mat4, Mesh};
@@ -9,6 +11,7 @@ use crate::scene::{Frame, BACKGROUND};
 const SAMPLES: u32 = 4;
 const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 /// The format of off-screen pictures: 8-bit red, green, blue, alpha in the sRGB encoding PNG uses.
+#[cfg(not(target_arch = "wasm32"))]
 pub const PICTURE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
 /// Direction toward the light: from above, behind the viewer and a little to the left.
 const LIGHT: [f32; 4] = [-0.348, -0.497, 0.795, 0.0];
@@ -257,6 +260,7 @@ impl Renderer {
 
     /// Draws `frame` off screen and returns its pixels: rows from the top, four bytes
     /// (red, green, blue, alpha) per pixel. The renderer must be made for [`PICTURE_FORMAT`].
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn capture(
         &mut self,
         width: u32,

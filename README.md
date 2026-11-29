@@ -9,8 +9,10 @@ repository reads it directly:
 - **`gearvr-demo`** is a terminal app built on the library. It shows the controller turning
   in 3D, the touchpad, the buttons and live sensor traces.
 - **`gearvr-viewer`** is a graphical app built on the library, drawn with
-  [wgpu](https://wgpu.rs). The controller turns in 3D and paints where you point it.
-- **`web/`** is a single-page browser demo that shows the same readings over Web Bluetooth.
+  [wgpu](https://wgpu.rs). The controller turns in 3D and paints where you point it. It
+  runs as a desktop window and, built for WebAssembly, in a web page.
+- **`web/`** holds two browser pages: a readout of the controller's sensors over Web
+  Bluetooth, and the page the graphical app runs in.
 
 ![The terminal demo: a wireframe of the controller turning in 3D, the touchpad with a finger on it, the six buttons, and live traces of acceleration, rotation and magnetic field](docs/terminal-demo.svg)
 
@@ -23,7 +25,9 @@ from the program's own output.
 - The Rust packet decoder is checked against a packet captured from that controller.
 - The orientation filter, the simulator, the terminal view and the graphical demo's scene
   are covered by tests.
-- The graphical demo has been run on macOS with the simulated controller only.
+- The graphical demo has been run on macOS with the simulated controller only: as a
+  desktop window, and as a web page in Chrome. The web page's Bluetooth code is copied from
+  the browser demo's, but that copy has not yet been run with a real controller.
 - **The Rust Bluetooth connection has not yet been run against a real controller.** It
   compiles and follows the same steps as the browser demo. Treat it as untested until you
   have seen it connect.
@@ -78,6 +82,28 @@ cargo run --release -p gearvr-viewer
 In the window, `r` recenters, `c` wipes the drawing, and `q` or Esc quits. The window's
 title shows the connection, the battery and the brush. The Bluetooth permission note above
 applies here too.
+
+### In a web page
+
+The same app builds for the browser. It draws with WebGPU, which current Chrome, Edge and
+Safari have. Build it once, and again after changing the code:
+
+```bash
+./web/build.sh
+```
+
+The script needs the `wasm32-unknown-unknown` target (`rustup target add
+wasm32-unknown-unknown`). It installs the matching `wasm-bindgen` tool into `target/` if
+you do not have it, and writes the result to `web/pkg`. Then serve the `web` folder:
+
+```bash
+python3 -m http.server 8712 --bind 127.0.0.1 --directory web
+```
+
+Open <http://localhost:8712/viewer.html>. The page starts with the simulated controller.
+**Connect controller** switches to a real one; that needs Web Bluetooth, so Chrome or Edge
+on a computer. The page's JavaScript holds the Bluetooth connection and hands each packet
+to the Rust code, which is the same scene the desktop window shows.
 
 ## Run the browser demo
 
@@ -146,6 +172,10 @@ fn on_notification(bytes: &[u8], orientation: &mut Orientation) {
 `sim::Simulator` produces the same bytes a controller sends, so you can build and test
 without the hardware.
 
+Without the feature the crate also builds for WebAssembly. `Event`, the type the Bluetooth
+connection reports with, stays available, so another transport can report the same way.
+The graphical demo's web page does exactly that.
+
 ## How the controller talks
 
 | | |
@@ -206,6 +236,12 @@ cargo test --workspace
 
 ```bash
 cargo clippy --workspace --all-targets -- -D warnings
+```
+
+The graphical demo has code that only the browser build compiles. Check that too:
+
+```bash
+cargo clippy -p gearvr-viewer --lib --target wasm32-unknown-unknown -- -D warnings
 ```
 
 Both pictures on this page are generated. After changing the terminal view or the

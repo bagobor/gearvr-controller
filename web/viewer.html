@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gear VR Controller viewer</title>
+<style>
+  /* The colours are the scene's own, so the page and the picture read as one surface. */
+  :root {
+    --night: #171c28;
+    --panel: rgba(23, 28, 40, .84);
+    --grid: #2e3750;
+    --grid-strong: #4c5a82;
+    --chalk: #d5dbe8;
+    --muted: #97a3bf;
+    --brush: #f5c95f;
+    --alarm: #ff7b8a;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    overflow: hidden;
+    background: var(--night);
+    color: var(--chalk);
+    font-family: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+    font-size: 15px;
+    line-height: 1.45;
+    font-variant-numeric: tabular-nums;
+  }
+  button { font: inherit; color: inherit; }
+  a { color: inherit; }
+  :focus-visible { outline: 3px solid var(--brush); outline-offset: 2px; }
+
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #view:focus-visible { outline-offset: -3px; }
+
+  /* The bar and the note stack, so the note stays below the bar however far its buttons wrap. */
+  .top {
+    position: fixed; top: 0; left: 0; right: 0;
+    display: flex; flex-direction: column; align-items: flex-start;
+    pointer-events: none;
+  }
+  .bar {
+    width: 100%;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px;
+    padding: 14px 20px;
+    background: linear-gradient(var(--panel) 60%, transparent);
+  }
+  .bar > *, .note { pointer-events: auto; }
+  .who { min-width: 0; flex: 1 1 300px; }
+  h1 { margin: 0; font-size: 22px; line-height: 1.1; font-weight: 600; letter-spacing: -0.01em; }
+  .status { margin: 4px 0 0; color: var(--muted); max-width: 70ch; }
+  .status[data-state="error"] { color: var(--alarm); }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .btn {
+    border: 1.5px solid var(--grid-strong); background: var(--panel); border-radius: 999px;
+    padding: 8px 16px; font-weight: 600; cursor: pointer;
+  }
+  .btn:hover:not(:disabled) { border-color: var(--chalk); }
+  .btn.primary { background: var(--brush); border-color: var(--brush); color: var(--night); }
+  .btn.primary:hover:not(:disabled) { background: #ffdb85; border-color: #ffdb85; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+
+  .note {
+    max-width: min(56ch, calc(100vw - 40px));
+    margin: 0 20px; padding: 10px 14px;
+    background: var(--panel); border-left: 4px solid var(--brush);
+  }
+  .note[data-state="error"] { border-left-color: var(--alarm); }
+
+  .help {
+    position: fixed; right: 20px; bottom: 16px; max-width: calc(100vw - 40px);
+    background: var(--panel); border: 1px solid var(--grid); border-radius: 12px;
+  }
+  .help summary { padding: 8px 14px; cursor: pointer; font-weight: 600; border-radius: 12px; }
+  .help dl {
+    display: grid; grid-template-columns: auto auto; gap: 4px 18px;
+    margin: 0; padding: 4px 14px 10px;
+  }
+  .help dt { font-weight: 600; }
+  .help dd { margin: 0; color: var(--muted); }
+  .help p { margin: 0; padding: 0 14px 12px; color: var(--muted); max-width: 44ch; }
+
+  @media (max-width: 560px) {
+    .bar { padding: 10px 12px; }
+    .note { margin: 0 12px; max-width: calc(100vw - 24px); }
+    .help { right: 12px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="A 3D Gear VR Controller pointing at a dome and painting on it"></canvas>
+
+<div class="top">
+<header class="bar">
+  <div class="who">
+    <h1>Gear VR Controller</h1>
+    <p class="status" id="status" role="status">Starting…</p>
+  </div>
+  <div class="actions">
+    <button class="btn primary" id="connect" disabled>Connect controller</button>
+    <button class="btn" id="recenter" disabled>Recenter</button>
+    <button class="btn" id="wipe" disabled>Wipe drawing</button>
+  </div>
+</header>
+<p class="note" id="note" role="status" hidden></p>
+</div>
+
+<details class="help">
+  <summary>Controls</summary>
+  <dl>
+    <dt>Trigger</dt><dd>paint while held</dd>
+    <dt>Touchpad click</dt><dd>next colour</dd>
+    <dt>Volume up, down</dt><dd>bigger, smaller brush</dd>
+    <dt>Hold Back</dt><dd>wipe the drawing</dd>
+    <dt>Home</dt><dd>make where it points the new straight ahead</dd>
+  </dl>
+  <p>Click the picture, then R recenters and C wipes. The <a href="index.html">readout page</a> shows the raw sensor values.</p>
+</details>
+
+<script type="module">
+const $ = id => document.getElementById(id);
+const el = { status: $('status'), note: $('note'), connect: $('connect'), recenter: $('recenter'), wipe: $('wipe') };
+
+function note(text, state = '') {
+  el.note.textContent = text;
+  el.note.dataset.state = state;
+  el.note.hidden = !text;
+}
+
+/* ---------- The picture: Rust compiled to WebAssembly, drawing with WebGPU ---------- */
+let viewer = null;
+
+async function boot() {
+  if (!navigator.gpu) {
+    el.status.dataset.state = 'error';
+    el.status.textContent = 'This browser cannot draw the picture. It needs WebGPU, which current Chrome, Edge and Safari have.';
+    return;
+  }
+  try {
+    const module = await import('./pkg/gearvr_viewer.js');
+    await module.default();
+    viewer = module;
+  } catch (e) {
+    el.status.dataset.state = 'error';
+    el.status.textContent = 'The viewer did not load. Run web/build.sh in the project folder, then reload this page.';
+    console.error(e);
+    return;
+  }
+  el.recenter.disabled = false;
+  el.wipe.disabled = false;
+  // Embedded preview panes (Electron) expose the Bluetooth API but never show a device picker.
+  const embeddedPane = /\b(Claude|Electron)\//.test(navigator.userAgent);
+  if (!navigator.bluetooth || embeddedPane) {
+    note('This browser cannot connect to the controller, so the simulated one is running. To use the real controller, open this page in Chrome or Edge on a computer.');
+  } else {
+    el.connect.disabled = false;
+  }
+}
+
+/* ---------- Bluetooth: the page talks to the controller and hands the packets to the viewer ---------- */
+const SERVICE = '4f63756c-7573-2054-6872-65656d6f7465';
+const CH_NOTIFY = 'c8c51726-81bc-483b-a052-f7a14ea3d281';
+const CH_WRITE = 'c8c51726-81bc-483b-a052-f7a14ea3d282';
+const CMD = { off: [0x00, 0x00], sensor: [0x01, 0x00], keepAlive: [0x04, 0x00] };
+
+let mode = 'sim';   // 'sim' | 'ble': which controller the viewer is listening to
+let device = null, writeCh = null, keepAliveTimer = null;
+let wantConnected = false, linking = false, live = false;
+let writeQueue = Promise.resolve();
+const link = { lastPacketAt: 0, lastStartAt: 0 };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const deviceName = () => (device && device.name) || 'Gear VR Controller';
+
+function showButton() { el.connect.textContent = wantConnected ? 'Disconnect' : 'Connect controller'; }
+
+function useSimulation(text, state) {
+  if (mode !== 'sim') { mode = 'sim'; viewer.simulate(); }
+  note(text, state);
+  showButton();
+}
+
+function send(name) {
+  const bytes = new Uint8Array(CMD[name]);
+  writeQueue = writeQueue.catch(() => {}).then(() => {
+    if (!writeCh) throw new Error('Not connected');
+    return writeCh.writeValueWithResponse ? writeCh.writeValueWithResponse(bytes) : writeCh.writeValue(bytes);
+  });
+  return writeQueue;
+}
+
+function startData() {
+  link.lastStartAt = performance.now();
+  return send('sensor');
+}
+
+function onData(e) {
+  const dv = e.target.value, now = performance.now();
+  link.lastPacketAt = now;
+  if (dv.byteLength < 60) {
+    // The controller sometimes falls back to short packets; asking for sensor data again fixes it.
+    if (now - link.lastStartAt > 5000) startData().catch(() => {});
+    return;
+  }
+  if (live) viewer.controller_packet(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength));
+}
+
+async function readBattery(server) {
+  try {
+    const service = await server.getPrimaryService('battery_service');
+    const level = await service.getCharacteristic('battery_level');
+    return (await level.readValue()).getUint8(0);
+  } catch (e) {
+    return undefined;
+  }
+}
+
+async function openSession() {
+  const server = await device.gatt.connect();
+  const service = await server.getPrimaryService(SERVICE);
+  const notifyCh = await service.getCharacteristic(CH_NOTIFY);
+  const w = await service.getCharacteristic(CH_WRITE);
+  notifyCh.addEventListener('characteristicvaluechanged', onData);
+  await notifyCh.startNotifications();
+  writeCh = w; writeQueue = Promise.resolve();
+  await startData();
+  const battery = await readBattery(server);
+  link.lastPacketAt = performance.now();
+  clearInterval(keepAliveTimer);
+  keepAliveTimer = setInterval(() => send('keepAlive').catch(() => {}), 10000);
+  viewer.controller_connected(deviceName(), battery);
+  live = true;
+}
+
+async function connect() {
+  const askedAt = performance.now();
+  try {
+    device = await navigator.bluetooth.requestDevice({
+      filters: [{ namePrefix: 'Gear VR' }],
+      optionalServices: [SERVICE, 'battery_service'],
+    });
+  } catch (e) {
+    const cancelled = e.name === 'NotFoundError';
+    // A picker that closes within a fraction of a second was never shown to anyone.
+    if (cancelled && performance.now() - askedAt < 400) {
+      note('This browser did not show a device picker. Open this page in Google Chrome and allow Chrome to use Bluetooth in System Settings, under Privacy & Security.', 'error');
+    } else if (cancelled) {
+      note('No controller chosen. If it was not listed, hold Home until its light blinks and make sure it is not connected to a phone.');
+    } else {
+      note(`The device picker failed: ${e.message}`, 'error');
+    }
+    return;
+  }
+  device.addEventListener('gattserverdisconnected', onDisconnected);
+  wantConnected = true; linking = true; mode = 'ble';
+  showButton();
+  note('');
+  viewer.controller_searching();
+  let problem = '';
+  for (let attempt = 1; wantConnected && attempt <= 3; attempt++) {
+    try {
+      await openSession();
+      linking = false;
+      return;
+    } catch (e) {
+      problem = e.message;
+      await sleep(500);
+    }
+  }
+  linking = false;
+  const gaveUp = wantConnected;
+  wantConnected = false;
+  if (device.gatt.connected) device.gatt.disconnect();
+  useSimulation(gaveUp ? `Could not connect to the controller: ${problem} The simulated one is back.` : '', gaveUp ? 'error' : '');
+}
+
+function onDisconnected() {
+  clearInterval(keepAliveTimer); keepAliveTimer = null;
+  writeCh = null;
+  const wasLive = live;
+  live = false;
+  if (!wantConnected) {
+    if (!linking) useSimulation('Disconnected. The simulated controller is back.');
+    return;
+  }
+  if (wasLive) viewer.controller_disconnected();
+  if (!linking) reconnect();
+}
+
+// The controller switches itself off when left idle. Keep trying so it comes back when woken.
+async function reconnect() {
+  linking = true;
+  note('The controller disconnected. It sleeps when left idle; press a button on it to wake it.');
+  for (let attempt = 1; wantConnected && attempt <= 90; attempt++) {
+    try {
+      await openSession();
+      linking = false;
+      note('');
+      return;
+    } catch (e) {
+      await sleep(2000);
+    }
+  }
+  linking = false;
+  const gaveUp = wantConnected;
+  wantConnected = false;
+  useSimulation(gaveUp
+    ? 'Stopped waiting for the controller. Choose Connect controller to try again. The simulated one is back.'
+    : 'Disconnected. The simulated controller is back.');
+}
+
+async function disconnect() {
+  wantConnected = false;
+  showButton();
+  const wasLive = live;
+  if (writeCh) { try { await send('off'); } catch (e) { /* already gone */ } }
+  if (device) device.gatt.disconnect();
+  if (!wasLive && !linking) useSimulation('Disconnected. The simulated controller is back.');
+}
+
+// If data stops while the link is still up, ask for it again.
+setInterval(() => {
+  if (!live || !writeCh) return;
+  const now = performance.now();
+  if (now - link.lastPacketAt > 3000 && now - link.lastStartAt > 5000) startData().catch(() => {});
+}, 1000);
+
+/* ---------- Wiring ---------- */
+el.connect.addEventListener('click', () => (wantConnected ? disconnect() : connect()));
+el.recenter.addEventListener('click', () => viewer.recenter());
+el.wipe.addEventListener('click', () => viewer.clear());
+
+boot();
+</script>
+</body>
+</html>

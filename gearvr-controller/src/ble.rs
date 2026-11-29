@@ -287,24 +287,7 @@ async fn find(adapter: &Adapter, timeout: Duration) -> Result<(Peripheral, Strin
     found.ok_or(Error::NotFound)
 }
 
-/// What the background task started by [`events`] reports.
-#[derive(Clone, Debug)]
-pub enum Event {
-    /// Looking for a controller. Sent once each time a search begins.
-    Searching,
-    /// Connected and receiving data.
-    Connected {
-        name: String,
-        /// Battery charge in percent, if the controller reports it.
-        battery: Option<u8>,
-    },
-    /// A data packet.
-    Packet(Packet),
-    /// The connection was lost. A new search follows.
-    Disconnected,
-    /// Something went wrong. The task keeps trying.
-    Error(String),
-}
+pub use crate::event::Event;
 
 /// How often the keep-alive command is sent.
 const KEEP_ALIVE_EVERY: Duration = Duration::from_secs(10);

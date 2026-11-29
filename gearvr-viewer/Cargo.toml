@@ -7,9 +7,23 @@ license.workspace = true
 repository.workspace = true
 publish = false
 
+[lib]
+# cdylib is what the browser build is made from; rlib is what the desktop app links.
+crate-type = ["cdylib", "rlib"]
+
 [dependencies]
-gearvr-controller = { version = "0.1.0", path = "../gearvr-controller" }
-png = "0.18.1"
-tokio = { version = "1.54.1", features = ["rt-multi-thread", "time"] }
+gearvr-controller = { version = "0.1.0", path = "../gearvr-controller", default-features = false }
+web-time = "1.1.0"
 wgpu = "30.0.2"
 winit = "0.30.13"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+gearvr-controller = { version = "0.1.0", path = "../gearvr-controller", features = ["ble"] }
+png = "0.18.1"
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "time"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+console_error_panic_hook = "0.1.7"
+wasm-bindgen = "0.2.130"
+wasm-bindgen-futures = "0.4.80"
+web-sys = { version = "0.3.107", features = ["Document", "Element", "HtmlCanvasElement", "Window"] }

@@ -37,9 +37,11 @@
 
 #[cfg(feature = "ble")]
 pub mod ble;
+mod event;
 pub mod orientation;
 pub mod protocol;
 pub mod sim;
 
+pub use event::Event;
 pub use orientation::{Euler, Orientation, Quat};
 pub use protocol::{Buttons, Command, ImuSample, Packet, ParseError, Touch};

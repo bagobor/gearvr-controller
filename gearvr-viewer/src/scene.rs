@@ -7,8 +7,7 @@
 use std::collections::VecDeque;
 use std::f32::consts::TAU;
 
-use gearvr_controller::ble::Event;
-use gearvr_controller::{Buttons, Orientation, Packet};
+use gearvr_controller::{Buttons, Event, Orientation, Packet};
 
 use crate::mesh::{
     add, cross, dot, look_at, multiply, normalize, perspective, rgb, scale, sub, Mat4, Mesh, Paint,
