@@ -131,13 +131,14 @@ simulation** to see it without one.
 
 ```toml
 [dependencies]
-gearvr-controller = { git = "https://github.com/bagobor/gearvr-controller", tag = "v0.1.0" }
+gearvr-controller = "0.1"
 tokio = { version = "1", features = ["macros", "rt"] }
 ```
 
-`v0.1.0` is the latest release; the
-[releases page](https://github.com/bagobor/gearvr-controller/releases) lists them all. Leave
-`tag` out to follow `main` instead.
+The crate is on [crates.io](https://crates.io/crates/gearvr-controller) and its
+documentation is on [docs.rs](https://docs.rs/gearvr-controller). To follow `main` instead
+of a release, depend on the repository:
+`gearvr-controller = { git = "https://github.com/bagobor/gearvr-controller" }`.
 
 ```rust
 use gearvr_controller::{ble, Orientation};
@@ -171,7 +172,7 @@ Decoding and orientation tracking have no dependencies. To use them with your ow
 code, or on a platform btleplug does not cover, turn the default feature off:
 
 ```toml
-gearvr-controller = { git = "https://github.com/bagobor/gearvr-controller", tag = "v0.1.0", default-features = false }
+gearvr-controller = { version = "0.1", default-features = false }
 ```
 
 ```rust
