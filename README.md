@@ -14,6 +14,12 @@ repository reads it directly:
 - **`web/`** holds two browser pages: a readout of the controller's sensors over Web
   Bluetooth, and the page the graphical app runs in.
 
+**Try it in your browser**, with nothing to install:
+[the graphical demo](https://bagobor.github.io/gearvr-controller/viewer.html) and
+[the sensor readout](https://bagobor.github.io/gearvr-controller/). Both run a simulated
+controller if you do not have one. Connecting a real one needs Chrome or Edge on a
+computer.
+
 ![The terminal demo: a wireframe of the controller turning in 3D, the touchpad with a finger on it, the six buttons, and live traces of acceleration, rotation and magnetic field](docs/terminal-demo.svg)
 
 The terminal demo, here showing the built-in simulated controller. The picture is drawn
@@ -86,7 +92,10 @@ applies here too.
 ### In a web page
 
 The same app builds for the browser. It draws with WebGPU, which current Chrome, Edge and
-Safari have. Build it once, and again after changing the code:
+Safari have. The published copy is at
+<https://bagobor.github.io/gearvr-controller/viewer.html>.
+
+To run your own copy, build it once, and again after changing the code:
 
 ```bash
 ./web/build.sh
@@ -107,7 +116,9 @@ to the Rust code, which is the same scene the desktop window shows.
 
 ## Run the browser demo
 
-Web Bluetooth only works in Chrome or Edge, and only on `localhost` or HTTPS:
+The published copy is at <https://bagobor.github.io/gearvr-controller/>. To run your own
+copy, serve the folder locally. Web Bluetooth only works in Chrome or Edge, and only on
+`localhost` or HTTPS:
 
 ```bash
 python3 -m http.server 8712 --bind 127.0.0.1 --directory web
@@ -243,6 +254,9 @@ The graphical demo has code that only the browser build compiles. Check that too
 ```bash
 cargo clippy -p gearvr-viewer --lib --target wasm32-unknown-unknown -- -D warnings
 ```
+
+Every push to `main` rebuilds the browser version and publishes the `web` folder to GitHub
+Pages. The steps are in [.github/workflows/pages.yml](.github/workflows/pages.yml).
 
 Both pictures on this page are generated. After changing the terminal view or the
 graphical demo, redraw them:
