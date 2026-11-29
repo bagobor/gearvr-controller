@@ -133,8 +133,11 @@ impl App {
         if self.log.len() == LOG_LINES {
             self.log.pop_front();
         }
+        // Device names and error text end up here and are printed as they are, so nothing
+        // that could steer the terminal (escape sequences, line breaks) may get through.
+        let text: String = text.into().chars().filter(|c| !c.is_control()).collect();
         self.log
-            .push_back((now.duration_since(self.started).as_secs_f32(), text.into()));
+            .push_back((now.duration_since(self.started).as_secs_f32(), text));
     }
 }
 
@@ -155,4 +158,31 @@ pub fn button_names(buttons: Buttons) -> String {
 /// An angle in whole degrees. Adding zero turns a rounded "-0" into "0" so it never prints as "-0°".
 pub fn whole_degrees(radians: f32) -> f32 {
     radians.to_degrees().round() + 0.0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn activity_lines_never_contain_control_characters() {
+        let now = Instant::now();
+        let mut app = App::new(false, now);
+        app.on_event(
+            Event::Connected {
+                name: "Gear VR\x1b[2J Controller\r\n(AB12)".into(),
+                battery: None,
+            },
+            now,
+        );
+        app.on_event(Event::Error("adapter\x1b]0;gone\x07 away".into()), now);
+        let lines: Vec<&str> = app.log.iter().map(|(_, text)| text.as_str()).collect();
+        assert_eq!(
+            lines,
+            [
+                "Connected to Gear VR[2J Controller(AB12)",
+                "adapter]0;gone away"
+            ]
+        );
+    }
 }

@@ -229,9 +229,25 @@ async fn default_adapter() -> Result<Adapter, Error> {
         .ok_or(Error::NoAdapter)
 }
 
+/// Longest device name passed on. Real controllers use about 24 characters.
+const NAME_LIMIT: usize = 64;
+/// Longest error message passed on.
+const MESSAGE_LIMIT: usize = 200;
+
+/// Text that came from outside this program, made safe to print: control characters are
+/// dropped and the length is capped. Any nearby device can advertise any name, and a name
+/// carrying terminal escape sequences could otherwise rewrite the screen of whoever prints it.
+fn printable(text: &str, limit: usize) -> String {
+    text.chars()
+        .filter(|c| !c.is_control())
+        .take(limit)
+        .collect()
+}
+
 async fn name_of(peripheral: &Peripheral) -> Option<String> {
     let properties = peripheral.properties().await.ok()??;
-    properties.local_name.or(properties.advertisement_name)
+    let name = properties.local_name.or(properties.advertisement_name)?;
+    Some(printable(&name, NAME_LIMIT))
 }
 
 async fn find(adapter: &Adapter, timeout: Duration) -> Result<(Peripheral, String), Error> {
@@ -340,7 +356,7 @@ async fn supervise(tx: mpsc::Sender<Event>) {
             Err(Error::NotFound) => continue,
             Err(error) => {
                 // Report a repeating error once, not on every retry.
-                let message = error.to_string();
+                let message = printable(&error.to_string(), MESSAGE_LIMIT);
                 if message != last_error {
                     last_error.clone_from(&message);
                     if tx.send(Event::Error(message)).await.is_err() {
@@ -363,7 +379,8 @@ async fn supervise(tx: mpsc::Sender<Event>) {
             Ok(false) => return,
             Ok(true) => {}
             Err(error) => {
-                if tx.send(Event::Error(error.to_string())).await.is_err() {
+                let message = printable(&error.to_string(), MESSAGE_LIMIT);
+                if tx.send(Event::Error(message)).await.is_err() {
                     return;
                 }
             }
@@ -430,5 +447,32 @@ async fn stream(controller: &Controller, tx: &mpsc::Sender<Event>) -> Result<boo
             }
             _ = tx.closed() => return Ok(false),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_from_other_devices_cannot_carry_terminal_commands() {
+        // An escape sequence that clears the screen, a line break and a C1 control character.
+        let hostile = "Gear VR\x1b[2J\x1b]0;title\x07 Controller\r\n(\u{9b}31mAB12)";
+        assert_eq!(
+            printable(hostile, NAME_LIMIT),
+            "Gear VR[2J]0;title Controller(31mAB12)"
+        );
+        assert_eq!(
+            printable("Gear VR Controller(AB12)", NAME_LIMIT),
+            "Gear VR Controller(AB12)"
+        );
+    }
+
+    #[test]
+    fn long_names_are_cut() {
+        let long = "Gear VR ".repeat(100);
+        assert_eq!(printable(&long, NAME_LIMIT).chars().count(), NAME_LIMIT);
+        // The limit counts characters, so a cut never lands inside one.
+        assert_eq!(printable(&"é".repeat(100), 3), "ééé");
     }
 }
