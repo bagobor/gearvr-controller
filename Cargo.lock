@@ -962,7 +962,7 @@ dependencies = [
 
 [[package]]
 name = "gearvr-controller"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "btleplug",
  "futures",
@@ -972,7 +972,7 @@ dependencies = [
 
 [[package]]
 name = "gearvr-demo"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "gearvr-controller",
  "ratatui",
@@ -981,7 +981,7 @@ dependencies = [
 
 [[package]]
 name = "gearvr-viewer"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "console_error_panic_hook",
  "gearvr-controller",

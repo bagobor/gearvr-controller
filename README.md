@@ -1,5 +1,8 @@
 # gearvr-controller
 
+<!-- Pictures and links to files in this repository are written as full addresses, because
+     crates.io shows this file from the library's folder and would resolve relative ones there. -->
+
 Use a Samsung Gear VR Controller (model ET-YO324) from a computer. The controller speaks
 Bluetooth LE with its own protocol, so no operating system treats it as a gamepad. This
 repository reads it directly:
@@ -20,7 +23,7 @@ repository reads it directly:
 controller if you do not have one. Connecting a real one needs Chrome or Edge on a
 computer.
 
-![The terminal demo: a wireframe of the controller turning in 3D, the touchpad with a finger on it, the six buttons, and live traces of acceleration, rotation and magnetic field](docs/terminal-demo.svg)
+![The terminal demo: a wireframe of the controller turning in 3D, the touchpad with a finger on it, the six buttons, and live traces of acceleration, rotation and magnetic field](https://raw.githubusercontent.com/bagobor/gearvr-controller/main/docs/terminal-demo.svg)
 
 The terminal demo, here showing the built-in simulated controller. The picture is drawn
 from the program's own output.
@@ -62,7 +65,7 @@ the program talks to BlueZ, which needs `libdbus-1-dev` and `pkg-config` to buil
 
 ## Run the graphical demo
 
-![The graphical demo: a 3D model of the controller seen from behind, pointing a thin ray at a grid dome with five coloured brush strokes painted on it](docs/viewer.png)
+![The graphical demo: a 3D model of the controller seen from behind, pointing a thin ray at a grid dome with five coloured brush strokes painted on it](https://raw.githubusercontent.com/bagobor/gearvr-controller/main/docs/viewer.png)
 
 The controller sits inside a dome and you paint on it by pointing. Try it without a
 controller:
@@ -261,7 +264,7 @@ cargo clippy -p gearvr-viewer --lib --target wasm32-unknown-unknown -- -D warnin
 ```
 
 Every push to `main` rebuilds the browser version and publishes the `web` folder to GitHub
-Pages. The steps are in [.github/workflows/pages.yml](.github/workflows/pages.yml).
+Pages. The steps are in [.github/workflows/pages.yml](https://github.com/bagobor/gearvr-controller/blob/main/.github/workflows/pages.yml).
 
 Both pictures on this page are generated. After changing the terminal view or the
 graphical demo, redraw them:
@@ -282,4 +285,4 @@ and [uutzinger/gearVRC](https://github.com/uutzinger/gearVRC).
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](https://github.com/bagobor/gearvr-controller/blob/main/LICENSE).
