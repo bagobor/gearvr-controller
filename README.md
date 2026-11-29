@@ -10,28 +10,10 @@ repository reads it directly:
   in 3D, the touchpad, the buttons and live sensor traces.
 - **`web/`** is a single-page browser demo that does the same over Web Bluetooth.
 
-```text
- ● Connected to Simulated controller       battery 80%    25 °C    69 packets/s
-┌ Orientation ─────────────────────┐┌ Touchpad ────────────┐┌ Buttons ─────────┐
-│          ⠑⢆⡀                     ││       ⣀⡤⠴⠒⠒⠦⢤⣀       ││ ○ Trigger        │
-│            ⣠⠴⣲⣦⣀                 ││     ⢠⠞⠁      ⠈⠳⡄     ││ ○ Touchpad click │
-│            ⠹⣺⣴⢤⡀⡵⡀               ││    ⢠⠏          ⠹⡄    ││ ○ Back           │
-│             ⠈⠫⡺⡙⠵⡑⢄              ││    ⢸            ⡇    ││ ○ Home           │
-│               ⠈⠪⡢⣈⠢⡣⡀            ││    ⠘⣆          ⣰⠃    ││ ○ Volume up      │
-│                 ⠈⠢⡑⡼⠊            ││     ⠘⢦⡀ ⣶⡶   ⢀⡴⠃     ││ ○ Volume down    │
-│                   ⠈              ││       ⠉⠓⠲⠤⠤⠖⠚⠉       ││                  │
-│ yaw  +51° pitch  +28° roll   -6° ││ x 131  y 264         ││                  │
-└──────────────────────────────────┘└──────────────────────┘└──────────────────┘
-┌ Acceleration m/s²  x y z┐┌ Rotation rad/s  x y z ─┐┌ Magnetic field µT  x y z┐
-│20 │                     ││2 │                     ││50 │     ⣀⣀⣀⣀⣀⣀          │
-│   │⠒⠒⠒⠦⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠔⠂     ││  │⣀⣀⣀⣀⣀⣀               ││   │⣀⢀⡤⠞⠉⠁    ⠈⠉⠓⠲⢤⡀     │
-│0  │⠒⠉⠉⠉⠁   ⢀⣀⣀⣀⡠⠤⠴⠂     ││0 │⠉⠉⠙⠒⠒⠈⠉⠉⠉⠓⠒⠒⠒⠒⠒⠂     ││0  │⠈⠉⠓⠲⠤⣄⣀⡀       ⡀     │
-│   │    ⠈⠉⠉⠉⠉            ││  │           ⠈⠉⠉⠙⠂     ││   │       ⣀⣀⣀⠉⠉⠉⠉⠉      │
-│-20│                     ││-2│                     ││-50│⠤⠤⠤⠔⠒⠋⠉⠁ ⠈⠉⠉⠓⠲⠤⠄     │
-└─────────────────────────┘└────────────────────────┘└─────────────────────────┘
-```
+![The terminal demo: a wireframe of the controller turning in 3D, the touchpad with a finger on it, the six buttons, and live traces of acceleration, rotation and magnetic field](docs/terminal-demo.svg)
 
-The terminal demo, here showing the built-in simulated controller.
+The terminal demo, here showing the built-in simulated controller. The picture is drawn
+from the program's own output.
 
 ## What has been tested
 
@@ -191,6 +173,13 @@ cargo test --workspace
 
 ```bash
 cargo clippy --workspace --all-targets -- -D warnings
+```
+
+The picture at the top of this page is generated. After changing the terminal view, redraw
+it:
+
+```bash
+cargo run -p gearvr-demo --example screenshot -- docs/terminal-demo.svg
 ```
 
 ## Credits
