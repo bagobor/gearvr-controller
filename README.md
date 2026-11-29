@@ -131,9 +131,13 @@ simulation** to see it without one.
 
 ```toml
 [dependencies]
-gearvr-controller = { git = "https://github.com/bagobor/gearvr-controller" }
+gearvr-controller = { git = "https://github.com/bagobor/gearvr-controller", tag = "v0.1.0" }
 tokio = { version = "1", features = ["macros", "rt"] }
 ```
+
+`v0.1.0` is the latest release; the
+[releases page](https://github.com/bagobor/gearvr-controller/releases) lists them all. Leave
+`tag` out to follow `main` instead.
 
 ```rust
 use gearvr_controller::{ble, Orientation};
@@ -167,7 +171,7 @@ Decoding and orientation tracking have no dependencies. To use them with your ow
 code, or on a platform btleplug does not cover, turn the default feature off:
 
 ```toml
-gearvr-controller = { git = "https://github.com/bagobor/gearvr-controller", default-features = false }
+gearvr-controller = { git = "https://github.com/bagobor/gearvr-controller", tag = "v0.1.0", default-features = false }
 ```
 
 ```rust
