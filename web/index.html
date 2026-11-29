@@ -1,0 +1,894 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gear VR Controller demo</title>
+<style>
+  :root {
+    --paper: #E9E7EE;
+    --sheet: #F6F5F9;
+    --ink: #211F2E;
+    --muted: #6B687C;
+    --line: #CFCCDA;
+    --shell: #4A475C;
+    --shell-dark: #33313F;
+    --shell-light: #615E77;
+    --x: #D8434E;
+    --y: #0B8A7A;
+    --z: #4658D9;
+    --press: #F0A202;
+    --W: 96px;
+    --L: 240px;
+    --T: 40px;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+    font-size: 15px;
+    line-height: 1.45;
+    font-variant-numeric: tabular-nums;
+  }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--z); outline-offset: 2px; }
+
+  .bench { max-width: 1180px; margin: 0 auto; padding: 28px 28px 48px; }
+
+  header.top {
+    display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px 28px;
+    padding-bottom: 20px; border-bottom: 2px solid var(--ink);
+  }
+  header.top h1 {
+    margin: 0; font-size: 44px; line-height: 1; font-weight: 600; letter-spacing: -0.02em;
+  }
+  header.top p { margin: 8px 0 0; color: var(--muted); max-width: 46ch; }
+  .actions { margin-left: auto; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .btn {
+    border: 2px solid var(--ink); background: transparent; border-radius: 999px;
+    padding: 9px 18px; font-weight: 600; cursor: pointer;
+  }
+  .btn:hover:not(:disabled) { background: #fff; }
+  .btn.primary { background: var(--ink); color: var(--sheet); }
+  .btn.primary:hover:not(:disabled) { background: #3a3750; }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .btn.small { padding: 5px 12px; font-size: 13px; border-width: 1.5px; }
+
+  .statusbar {
+    display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center;
+    padding: 12px 0; border-bottom: 1px solid var(--line); min-height: 50px;
+  }
+  .status { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+  .lamp { width: 11px; height: 11px; border-radius: 50%; background: var(--line); flex: none; }
+  .lamp[data-state="busy"] { background: var(--press); }
+  .lamp[data-state="live"] { background: var(--y); }
+  .lamp[data-state="error"] { background: var(--x); }
+  .hint { color: var(--muted); }
+  .linkbtn {
+    border: 0; background: none; padding: 0; text-decoration: underline; cursor: pointer; color: var(--muted);
+  }
+  .notice {
+    margin: 14px 0 0; padding: 12px 16px; background: #fff; border-left: 5px solid var(--x);
+  }
+
+  .main { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(280px, 1fr); border-bottom: 1px solid var(--line); }
+  .stagewrap { position: relative; border-right: 1px solid var(--line); }
+  .stage {
+    position: relative; height: 470px; overflow: hidden;
+    perspective: 900px; perspective-origin: 50% 42%;
+  }
+  .camera, .model, .floor { position: absolute; left: 50%; top: 52%; width: 0; height: 0; transform-style: preserve-3d; }
+  .camera { transform: rotateX(-30deg); }
+  .model { left: 0; top: 0; }
+  .floor { left: 0; top: 0; }
+  .floor i {
+    position: absolute; left: -330px; top: -330px; width: 660px; height: 660px;
+    transform: rotateX(90deg) translateZ(-110px);
+    background:
+      linear-gradient(var(--line) 1px, transparent 1px) 0 0 / 55px 55px,
+      linear-gradient(90deg, var(--line) 1px, transparent 1px) 0 0 / 55px 55px;
+    -webkit-mask-image: radial-gradient(circle, #000 20%, transparent 68%);
+            mask-image: radial-gradient(circle, #000 20%, transparent 68%);
+  }
+  .face { position: absolute; background: var(--shell); }
+  .face.top    { width: var(--W); height: var(--L); left: calc(var(--W) / -2); top: calc(var(--L) / -2);
+                 transform: rotateX(90deg) translateZ(calc(var(--T) / 2)); background: var(--shell); border-radius: 30px 30px 22px 22px; }
+  .face.bottom { width: var(--W); height: var(--L); left: calc(var(--W) / -2); top: calc(var(--L) / -2);
+                 transform: rotateX(-90deg) translateZ(calc(var(--T) / 2)); background: var(--shell-dark); border-radius: 22px 22px 30px 30px; }
+  .face.tail   { width: calc(var(--W) - 36px); height: var(--T); left: calc((var(--W) - 36px) / -2); top: calc(var(--T) / -2);
+                 transform: translateZ(calc(var(--L) / 2 - 1px)); background: var(--shell-dark); }
+  .face.tip    { width: calc(var(--W) - 44px); height: var(--T); left: calc((var(--W) - 44px) / -2); top: calc(var(--T) / -2);
+                 transform: rotateY(180deg) translateZ(calc(var(--L) / 2 - 1px)); background: var(--shell-light); }
+  .face.left   { width: calc(var(--L) - 44px); height: var(--T); left: calc((var(--L) - 44px) / -2); top: calc(var(--T) / -2);
+                 transform: rotateY(-90deg) translateZ(calc(var(--W) / 2 - 1px)); background: var(--shell-light); }
+  .face.right  { width: calc(var(--L) - 44px); height: var(--T); left: calc((var(--L) - 44px) / -2); top: calc(var(--T) / -2);
+                 transform: rotateY(90deg) translateZ(calc(var(--W) / 2 - 1px)); background: var(--shell-dark); }
+  .face.top svg { display: block; width: 100%; height: 100%; }
+  .face.bottom .trig {
+    position: absolute; left: 26px; right: 26px; bottom: 150px; height: 62px; border-radius: 14px;
+    background: #2a2834;
+  }
+  .ray { position: absolute; width: 3px; height: 380px; left: -1.5px; top: -190px; background: var(--z); opacity: .55; border-radius: 2px; }
+  .ray.a { transform: translateZ(calc(var(--L) / -2 - 190px)) rotateX(90deg); }
+  .ray.b { transform: translateZ(calc(var(--L) / -2 - 190px)) rotateX(90deg) rotateY(90deg); }
+  .pressed-trigger .ray { background: var(--press); opacity: 1; }
+  .pressed-trigger .face.bottom .trig, .pressed-trigger .face.tip { background: var(--press); }
+
+  .pad-ring { fill: #2f2d3a; stroke: #24222d; stroke-width: 1; }
+  .key { fill: #2f2d3a; }
+  .on { fill: var(--press) !important; }
+  .glyph { fill: none; stroke: #8c89a3; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  .dot3d { fill: #fff; }
+
+  .stage-tools { position: absolute; left: 16px; bottom: 14px; display: flex; gap: 10px; align-items: center; }
+  .angles { position: absolute; right: 18px; bottom: 14px; color: var(--muted); text-align: right; font-size: 13px; }
+  .angles b { color: var(--ink); font-weight: 600; display: inline-block; min-width: 4.2ch; text-align: right; }
+
+  .side { padding: 20px 0 20px 24px; display: grid; gap: 22px; align-content: start; }
+  h2 { margin: 0 0 10px; font-size: 15px; font-weight: 600; }
+  .padrow { display: flex; gap: 18px; align-items: center; }
+  .pad2d { width: 150px; height: 150px; flex: none; }
+  .pad2d .area { fill: #fff; stroke: var(--ink); stroke-width: 2; }
+  .pad2d .area.click { fill: var(--press); }
+  .pad2d .cross { stroke: var(--line); stroke-width: 1; }
+  .pad2d .finger { fill: var(--ink); }
+  .padval { font-size: 26px; font-weight: 600; line-height: 1.15; }
+  .padval small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+
+  .keys { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .keys li {
+    border: 1.5px solid var(--ink); border-radius: 8px; padding: 7px 12px; font-weight: 600; background: transparent;
+  }
+  .keys li.on-chip { background: var(--press); }
+
+  .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin: 0; }
+  .facts div { padding-right: 10px; }
+  .facts dt { color: var(--muted); font-size: 13px; }
+  .facts dd { margin: 0; font-size: 22px; font-weight: 600; }
+  .mode { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+  .traces { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
+  .trace { padding: 18px 20px 16px 0; }
+  .trace + .trace { padding-left: 20px; border-left: 1px solid var(--line); }
+  .trace header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .trace .unit { color: var(--muted); font-size: 13px; font-weight: 400; }
+  .trace canvas { display: block; width: 100%; height: 120px; margin: 6px 0 8px; background: #fff; }
+  .xyz { display: flex; gap: 16px; margin: 0; padding: 0; list-style: none; font-weight: 600; }
+  .xyz li::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+  .xyz .ax::before { background: var(--x); }
+  .xyz .ay::before { background: var(--y); }
+  .xyz .az::before { background: var(--z); }
+  .xyz span { display: inline-block; min-width: 6.5ch; text-align: right; }
+
+  .lower { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+  .lower section { padding: 18px 20px 0 0; }
+  .lower section + section { padding-left: 20px; border-left: 1px solid var(--line); }
+  pre, .log { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12.5px; line-height: 1.6; }
+  pre { margin: 0; white-space: pre-wrap; word-break: break-all; color: var(--ink); min-height: 4.8em; }
+  .log { margin: 0; padding: 0; list-style: none; max-height: 170px; overflow: auto; color: var(--muted); }
+  .log li:first-child { color: var(--ink); }
+
+  @media (max-width: 860px) {
+    .bench { padding: 18px 16px 36px; }
+    header.top h1 { font-size: 32px; }
+    .actions { margin-left: 0; }
+    .main, .traces, .lower { grid-template-columns: 1fr; }
+    .stagewrap { border-right: 0; border-bottom: 1px solid var(--line); }
+    .stage { height: 380px; }
+    .stage-tools .hint { display: none; }
+    .side { padding-left: 0; }
+    .trace + .trace, .lower section + section { padding-left: 0; border-left: 0; border-top: 1px solid var(--line); }
+    .trace { padding-right: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="bench">
+
+  <header class="top">
+    <div>
+      <h1>Gear VR Controller</h1>
+      <p>Live motion, touchpad and button input from a Samsung ET-YO324, read over Bluetooth in the browser.</p>
+    </div>
+    <div class="actions">
+      <button class="btn primary" id="connectBtn">Connect controller</button>
+      <button class="btn" id="simBtn">Run simulation</button>
+    </div>
+  </header>
+
+  <div class="statusbar">
+    <div class="status"><span class="lamp" id="lamp"></span><span id="statusText">Not connected</span></div>
+    <div class="hint" id="hint">Hold the Home button until the light blinks, then choose Connect controller.
+      <button class="linkbtn" id="allBtn">Controller not in the list? Show all devices</button></div>
+  </div>
+  <p class="notice" id="unsupported" hidden>This browser can't reach Bluetooth devices from a web page. Open this page in Chrome or Edge on the Mac. The simulation works in any browser.</p>
+
+  <div class="main">
+    <div class="stagewrap">
+      <div class="stage" id="stage" aria-label="3D view of the controller's orientation">
+        <div class="camera">
+          <div class="floor"><i></i></div>
+          <div class="model" id="model">
+            <div class="ray a"></div><div class="ray b"></div>
+            <div class="face bottom"><div class="trig"></div></div>
+            <div class="face tail"></div>
+            <div class="face tip"></div>
+            <div class="face left"></div>
+            <div class="face right"></div>
+            <div class="face top">
+              <svg viewBox="0 0 96 240" aria-hidden="true">
+                <circle class="pad-ring" id="m-pad" cx="48" cy="52" r="34"/>
+                <circle class="dot3d" id="m-dot" cx="48" cy="52" r="4" visibility="hidden"/>
+                <circle class="key" id="m-back" cx="31" cy="112" r="11"/>
+                <path class="glyph" d="M35 108h-6l3-3m-3 3 3 3m-3-3h5a3 3 0 0 1 0 6h-4"/>
+                <circle class="key" id="m-home" cx="65" cy="112" r="11"/>
+                <path class="glyph" d="M60 113l5-5 5 5v4h-10z"/>
+                <rect class="key" id="m-volup" x="38" y="136" width="20" height="20" rx="8"/>
+                <path class="glyph" d="M44 146h8m-4-4v8"/>
+                <rect class="key" id="m-voldown" x="38" y="160" width="20" height="20" rx="8"/>
+                <path class="glyph" d="M44 170h8"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="stage-tools">
+        <button class="btn small" id="recenterBtn">Recenter</button>
+        <span class="hint" style="font-size:13px">Home also recenters</span>
+      </div>
+      <div class="angles">
+        yaw <b id="yaw">0</b>° &nbsp; pitch <b id="pitch">0</b>° &nbsp; roll <b id="roll">0</b>°
+      </div>
+    </div>
+
+    <div class="side">
+      <section>
+        <h2>Touchpad</h2>
+        <div class="padrow">
+          <svg class="pad2d" viewBox="-8 -8 331 331" role="img" aria-label="Touch position">
+            <circle class="area" id="padArea" cx="157.5" cy="157.5" r="157.5"/>
+            <line class="cross" x1="157.5" y1="0" x2="157.5" y2="315"/>
+            <line class="cross" x1="0" y1="157.5" x2="315" y2="157.5"/>
+            <circle class="finger" id="finger" cx="157.5" cy="157.5" r="16" visibility="hidden"/>
+          </svg>
+          <div class="padval" id="padVal">Not touched<small>Range is 0 to 315 on both axes</small></div>
+        </div>
+      </section>
+
+      <section>
+        <h2>Buttons</h2>
+        <ul class="keys" id="keys">
+          <li data-bit="0">Trigger</li>
+          <li data-bit="3">Touchpad click</li>
+          <li data-bit="2">Back</li>
+          <li data-bit="1">Home</li>
+          <li data-bit="4">Volume up</li>
+          <li data-bit="5">Volume down</li>
+        </ul>
+      </section>
+
+      <section>
+        <dl class="facts">
+          <div><dt>Packets per second</dt><dd id="rate">–</dd></div>
+          <div><dt>Battery</dt><dd id="battery">–</dd></div>
+          <div><dt>Temperature</dt><dd id="temp">–</dd></div>
+        </dl>
+      </section>
+
+      <section class="mode" id="modeRow" hidden>
+        <button class="btn small" data-cmd="sensor" title="Sends command 01 00">Restart data</button>
+        <button class="btn small" data-cmd="off" title="Sends command 00 00">Stop data</button>
+      </section>
+    </div>
+  </div>
+
+  <div class="traces">
+    <section class="trace">
+      <header><h2>Accelerometer <span class="unit">m/s²</span></h2></header>
+      <canvas id="cAccel"></canvas>
+      <ul class="xyz"><li class="ax">x <span id="ax">–</span></li><li class="ay">y <span id="ay">–</span></li><li class="az">z <span id="az">–</span></li></ul>
+    </section>
+    <section class="trace">
+      <header><h2>Gyroscope <span class="unit">rad/s</span></h2></header>
+      <canvas id="cGyro"></canvas>
+      <ul class="xyz"><li class="ax">x <span id="gx">–</span></li><li class="ay">y <span id="gy">–</span></li><li class="az">z <span id="gz">–</span></li></ul>
+    </section>
+    <section class="trace">
+      <header><h2>Magnetometer <span class="unit">µT</span></h2></header>
+      <canvas id="cMag"></canvas>
+      <ul class="xyz"><li class="ax">x <span id="mx">–</span></li><li class="ay">y <span id="my">–</span></li><li class="az">z <span id="mz">–</span></li></ul>
+    </section>
+  </div>
+
+  <div class="lower">
+    <section>
+      <h2>Last packet</h2>
+      <pre id="hex">No data yet.</pre>
+    </section>
+    <section>
+      <h2>Activity</h2>
+      <ul class="log" id="log"></ul>
+    </section>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+/* ---------- Protocol ---------- */
+const SERVICE = '4f63756c-7573-2054-6872-65656d6f7465';
+const CH_NOTIFY = 'c8c51726-81bc-483b-a052-f7a14ea3d281';
+const CH_WRITE = 'c8c51726-81bc-483b-a052-f7a14ea3d282';
+// 08 00 ("VR mode") exists too, but it does not work from a computer, so it is not used.
+const CMD = { off: [0x00, 0x00], sensor: [0x01, 0x00], keepAlive: [0x04, 0x00] };
+const ACC_SCALE = 9.80665 / 2048;        // m/s² per count
+const GYR_SCALE = 0.017453292 / 14.285;  // rad/s per count
+const MAG_SCALE = 0.06;                  // µT per count
+const BTN = { trigger: 1, home: 2, back: 4, pad: 8, volUp: 16, volDown: 32 };   // bit 6 (64) is set while no button is down
+
+// A data packet is 60 bytes: three 16-byte motion samples (time, accel xyz, gyro xyz),
+// then magnetometer xyz, touchpad position, temperature and a button bitmask.
+function parsePacket(dv) {
+  if (dv.byteLength < 60) return null;
+  const samples = [];
+  for (let i = 0; i < 3; i++) {
+    const b = i * 16;
+    samples.push({
+      t: dv.getUint32(b, true),
+      a: [0, 1, 2].map(k => dv.getInt16(b + 4 + 2 * k, true) * ACC_SCALE),
+      g: [0, 1, 2].map(k => dv.getInt16(b + 10 + 2 * k, true) * GYR_SCALE),
+    });
+  }
+  const b54 = dv.getUint8(54), b55 = dv.getUint8(55), b56 = dv.getUint8(56);
+  return {
+    samples,
+    mag: [50, 48, 52].map(o => dv.getInt16(o, true) * MAG_SCALE),   // stored in y, x, z order
+    touch: { x: ((b54 & 0x0F) << 6) | ((b55 & 0xFC) >> 2), y: ((b55 & 0x03) << 8) | b56 },
+    temp: dv.getUint8(57),
+    buttons: dv.getUint8(58),
+  };
+}
+
+function encodePacket(p) {
+  const dv = new DataView(new ArrayBuffer(60));
+  const i16 = v => Math.max(-32768, Math.min(32767, Math.round(v)));
+  p.samples.forEach((s, i) => {
+    const b = i * 16;
+    dv.setUint32(b, s.t >>> 0, true);
+    for (let k = 0; k < 3; k++) {
+      dv.setInt16(b + 4 + 2 * k, i16(s.a[k] / ACC_SCALE), true);
+      dv.setInt16(b + 10 + 2 * k, i16(s.g[k] / GYR_SCALE), true);
+    }
+  });
+  [50, 48, 52].forEach((o, k) => dv.setInt16(o, i16(p.mag[k] / MAG_SCALE), true));
+  const x = p.touch.x & 0x3FF, y = p.touch.y & 0x3FF;
+  dv.setUint8(54, (x >> 6) & 0x0F);
+  dv.setUint8(55, ((x & 0x3F) << 2) | ((y >> 8) & 0x03));
+  dv.setUint8(56, y & 0xFF);
+  dv.setUint8(57, p.temp);
+  dv.setUint8(58, p.buttons);
+  return dv;
+}
+
+/* ---------- Orientation maths (quaternions are [w, x, y, z]) ---------- */
+function qmul(a, b) {
+  return [
+    a[0]*b[0] - a[1]*b[1] - a[2]*b[2] - a[3]*b[3],
+    a[0]*b[1] + a[1]*b[0] + a[2]*b[3] - a[3]*b[2],
+    a[0]*b[2] - a[1]*b[3] + a[2]*b[0] + a[3]*b[1],
+    a[0]*b[3] + a[1]*b[2] - a[2]*b[1] + a[3]*b[0],
+  ];
+}
+const qconj = q => [q[0], -q[1], -q[2], -q[3]];
+function qaxis(x, y, z, angle) {
+  const s = Math.sin(angle / 2);
+  return [Math.cos(angle / 2), x * s, y * s, z * s];
+}
+function qmatrix(q) {
+  const [w, x, y, z] = q;
+  return [
+    [1 - 2*(y*y + z*z), 2*(x*y - w*z),     2*(x*z + w*y)],
+    [2*(x*y + w*z),     1 - 2*(x*x + z*z), 2*(y*z - w*x)],
+    [2*(x*z - w*y),     2*(y*z + w*x),     1 - 2*(x*x + y*y)],
+  ];
+}
+const qyaw = q => Math.atan2(2 * (q[0]*q[3] + q[1]*q[2]), 1 - 2 * (q[2]*q[2] + q[3]*q[3]));
+
+// Madgwick filter, gyroscope + accelerometer. Assumed sensor axes: x right, y forward, z up.
+function madgwick(q, g, a, dt, beta) {
+  let [q0, q1, q2, q3] = q;
+  const [gx, gy, gz] = g;
+  let [ax, ay, az] = a;
+  let d0 = 0.5 * (-q1*gx - q2*gy - q3*gz);
+  let d1 = 0.5 * ( q0*gx + q2*gz - q3*gy);
+  let d2 = 0.5 * ( q0*gy - q1*gz + q3*gx);
+  let d3 = 0.5 * ( q0*gz + q1*gy - q2*gx);
+  const an = Math.hypot(ax, ay, az);
+  if (an > 1e-6) {
+    ax /= an; ay /= an; az /= an;
+    const q0q0 = q0*q0, q1q1 = q1*q1, q2q2 = q2*q2, q3q3 = q3*q3;
+    let s0 = 4*q0*q2q2 + 2*q2*ax + 4*q0*q1q1 - 2*q1*ay;
+    let s1 = 4*q1*q3q3 - 2*q3*ax + 4*q0q0*q1 - 2*q0*ay - 4*q1 + 8*q1*q1q1 + 8*q1*q2q2 + 4*q1*az;
+    let s2 = 4*q0q0*q2 + 2*q0*ax + 4*q2*q3q3 - 2*q3*ay - 4*q2 + 8*q2*q1q1 + 8*q2*q2q2 + 4*q2*az;
+    let s3 = 4*q1q1*q3 - 2*q1*ax + 4*q2q2*q3 - 2*q2*ay;
+    const sn = Math.hypot(s0, s1, s2, s3);
+    if (sn > 1e-9) {
+      d0 -= beta * s0 / sn; d1 -= beta * s1 / sn; d2 -= beta * s2 / sn; d3 -= beta * s3 / sn;
+    }
+  }
+  q0 += d0 * dt; q1 += d1 * dt; q2 += d2 * dt; q3 += d3 * dt;
+  const n = Math.hypot(q0, q1, q2, q3) || 1;
+  return [q0 / n, q1 / n, q2 / n, q3 / n];
+}
+
+/* ---------- State ---------- */
+const HISTORY = 240;
+const state = {
+  q: [1, 0, 0, 0], yawRef: 0, sampleCount: 0,
+  touch: { x: 0, y: 0 }, buttons: 0, prevButtons: 0,
+  accel: [0, 0, 0], gyro: [0, 0, 0], mag: [0, 0, 0], temp: null,
+  arrivals: [], rate: 0, packets: 0, lastBytes: null,
+  hist: { accel: [], gyro: [], mag: [] },
+  dirty: false,
+};
+
+function resetMotion() {
+  state.q = [1, 0, 0, 0]; state.yawRef = 0; state.sampleCount = 0; state.lastT = null;
+  state.arrivals = []; state.rate = 0; state.packets = 0;
+  state.hist = { accel: [], gyro: [], mag: [] };
+}
+
+function onPacket(dv) {
+  const p = parsePacket(dv);
+  if (!p) return;
+  const now = performance.now();
+  const arr = state.arrivals;
+  arr.push(now);
+  while (arr.length > 60) arr.shift();
+  // BLE packets arrive in bursts, so use the average spacing rather than each gap.
+  let interval = arr.length >= 5 ? (now - arr[0]) / (arr.length - 1) / 1000
+               : arr.length >= 2 ? (now - arr[arr.length - 2]) / 1000 : 0.02;
+  interval = Math.min(0.5, Math.max(0.002, interval));
+  const dt = interval / p.samples.length;
+  for (const s of p.samples) {
+    const beta = state.sampleCount < 150 ? 2.5 : 0.06;   // settle quickly at first
+    // Each sample carries the controller's own clock in microseconds (about 4.85 ms apart).
+    // Prefer it over arrival time; fall back if the gap looks wrong (first sample, dropped packets).
+    let sdt = dt;
+    if (state.lastT != null) {
+      const gap = (s.t - state.lastT) >>> 0;
+      if (gap > 0 && gap < 100000) sdt = gap / 1e6;
+    }
+    state.lastT = s.t;
+    state.q = madgwick(state.q, s.g, s.a, sdt, beta);
+    state.sampleCount++;
+  }
+  const last = p.samples[p.samples.length - 1];
+  state.accel = last.a; state.gyro = last.g; state.mag = p.mag;
+  state.touch = p.touch; state.temp = p.temp;
+  state.prevButtons = state.buttons; state.buttons = p.buttons;
+  if ((state.buttons & BTN.home) && !(state.prevButtons & BTN.home)) recenter();
+  for (const k of ['accel', 'gyro', 'mag']) {
+    const h = state.hist[k];
+    h.push(state[k]);
+    if (h.length > HISTORY) h.shift();
+  }
+  state.packets++;
+  state.lastBytes = new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength).slice();
+  state.dirty = true;
+}
+
+function recenter() { state.yawRef = qyaw(state.q); state.dirty = true; }
+
+/* ---------- Rendering ---------- */
+const $ = id => document.getElementById(id);
+const el = {
+  model: $('model'), stage: $('stage'), padArea: $('padArea'), finger: $('finger'), padVal: $('padVal'),
+  mPad: $('m-pad'), mDot: $('m-dot'), mBack: $('m-back'), mHome: $('m-home'), mVolUp: $('m-volup'), mVolDown: $('m-voldown'),
+  keys: [...document.querySelectorAll('#keys li')],
+  yaw: $('yaw'), pitch: $('pitch'), roll: $('roll'),
+  rate: $('rate'), battery: $('battery'), temp: $('temp'), hex: $('hex'), log: $('log'),
+  lamp: $('lamp'), statusText: $('statusText'), hint: $('hint'), modeRow: $('modeRow'),
+  connectBtn: $('connectBtn'), simBtn: $('simBtn'), allBtn: $('allBtn'),
+};
+const charts = [
+  { key: 'accel', canvas: $('cAccel'), floor: 12, out: ['ax', 'ay', 'az'], digits: 2 },
+  { key: 'gyro', canvas: $('cGyro'), floor: 3, out: ['gx', 'gy', 'gz'], digits: 2 },
+  { key: 'mag', canvas: $('cMag'), floor: 60, out: ['mx', 'my', 'mz'], digits: 1 },
+];
+const AXIS_COLORS = ['#D8434E', '#0B8A7A', '#4658D9'];
+
+function displayQuat() { return qmul(qaxis(0, 0, 1, -state.yawRef), state.q); }
+
+function drawModel() {
+  const q = displayQuat();
+  const R = qmatrix(q);
+  // Sensor/world axes (x right, y forward, z up) to CSS axes (x right, y down, z toward viewer).
+  const p = [0, 2, 1], s = [1, -1, -1];
+  const M = (i, j) => (s[i] * s[j] * R[p[i]][p[j]]).toFixed(5);
+  el.model.style.transform =
+    `matrix3d(${M(0,0)},${M(1,0)},${M(2,0)},0,${M(0,1)},${M(1,1)},${M(2,1)},0,${M(0,2)},${M(1,2)},${M(2,2)},0,0,0,0,1)`;
+  const deg = r => Math.round(r * 180 / Math.PI);
+  const [w, x, y, z] = q;
+  el.yaw.textContent = deg(qyaw(q));
+  el.pitch.textContent = deg(Math.asin(Math.max(-1, Math.min(1, 2 * (y*z + w*x)))));
+  el.roll.textContent = deg(Math.atan2(-2 * (x*z - w*y), 1 - 2 * (x*x + y*y)));
+}
+
+function drawInputs() {
+  const b = state.buttons, t = state.touch;
+  const touching = t.x !== 0 || t.y !== 0;
+  el.finger.setAttribute('visibility', touching ? 'visible' : 'hidden');
+  el.mDot.setAttribute('visibility', touching ? 'visible' : 'hidden');
+  if (touching) {
+    el.finger.setAttribute('cx', t.x); el.finger.setAttribute('cy', t.y);
+    el.mDot.setAttribute('cx', 48 + (t.x - 157.5) / 157.5 * 30);
+    el.mDot.setAttribute('cy', 52 + (t.y - 157.5) / 157.5 * 30);
+  }
+  el.padVal.firstChild.textContent = touching ? `x ${t.x}  y ${t.y}` : 'Not touched';
+  el.padArea.classList.toggle('click', !!(b & BTN.pad));
+  el.mPad.classList.toggle('on', !!(b & BTN.pad));
+  el.mBack.classList.toggle('on', !!(b & BTN.back));
+  el.mHome.classList.toggle('on', !!(b & BTN.home));
+  el.mVolUp.classList.toggle('on', !!(b & BTN.volUp));
+  el.mVolDown.classList.toggle('on', !!(b & BTN.volDown));
+  el.stage.classList.toggle('pressed-trigger', !!(b & BTN.trigger));
+  for (const li of el.keys) li.classList.toggle('on-chip', !!(b & (1 << +li.dataset.bit)));
+}
+
+function drawChart(c) {
+  const cv = c.canvas, dpr = window.devicePixelRatio || 1;
+  const w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  }
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  const hist = state.hist[c.key];
+  let range = c.floor;
+  for (const v of hist) range = Math.max(range, Math.abs(v[0]), Math.abs(v[1]), Math.abs(v[2]));
+  ctx.strokeStyle = '#CFCCDA'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
+  ctx.lineWidth = 1.6; ctx.lineJoin = 'round';
+  for (let k = 0; k < 3; k++) {
+    ctx.strokeStyle = AXIS_COLORS[k];
+    ctx.beginPath();
+    hist.forEach((v, i) => {
+      const px = i / (HISTORY - 1) * w;
+      const py = h / 2 - (v[k] / range) * (h / 2 - 6);
+      i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+    });
+    ctx.stroke();
+  }
+  const cur = state[c.key];
+  c.out.forEach((id, k) => { $(id).textContent = hist.length ? cur[k].toFixed(c.digits) : '–'; });
+}
+
+function drawHex() {
+  if (!state.lastBytes) { el.hex.textContent = 'No data yet.'; return; }
+  const hex = [...state.lastBytes].map(b => b.toString(16).padStart(2, '0'));
+  const rows = [];
+  for (let i = 0; i < hex.length; i += 20) rows.push(hex.slice(i, i + 20).join(' '));
+  el.hex.textContent = rows.join('\n');
+}
+
+function updateRate() {
+  const now = performance.now();
+  const recent = state.arrivals.filter(t => now - t <= 1000).length;
+  state.rate = recent;
+  el.rate.textContent = (source !== 'none') ? recent : '–';
+  el.temp.textContent = (source !== 'none' && state.temp != null) ? state.temp + ' °C' : '–';
+}
+
+function render() {
+  if (state.dirty) {
+    state.dirty = false;
+    drawModel(); drawInputs(); charts.forEach(drawChart); drawHex();
+  }
+  requestAnimationFrame(render);
+}
+
+function log(msg) {
+  const li = document.createElement('li');
+  li.textContent = new Date().toLocaleTimeString() + '  ' + msg;
+  el.log.prepend(li);
+  while (el.log.children.length > 60) el.log.lastChild.remove();
+}
+
+function setStatus(lamp, text) { el.lamp.dataset.state = lamp; el.statusText.textContent = text; }
+
+/* ---------- Bluetooth ---------- */
+let source = 'none';   // 'none' | 'ble' | 'sim'
+let device = null, writeCh = null, notifyCh = null, keepAliveTimer = null;
+let wantConnected = false, linking = false, dataStopped = false;
+let writeQueue = Promise.resolve();
+const link = { connectedAt: 0, lastPacketAt: 0, lastStartAt: 0, kaSent: 0, kaFailed: 0, shortLogged: false };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const deviceName = () => (device && device.name) || 'controller';
+function duration(ms) {
+  const s = Math.round(ms / 1000);
+  return s >= 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s} s`;
+}
+
+function send(name) {
+  const bytes = new Uint8Array(CMD[name]);
+  writeQueue = writeQueue.catch(() => {}).then(() => {
+    if (!writeCh) throw new Error('Not connected');
+    return writeCh.writeValueWithResponse ? writeCh.writeValueWithResponse(bytes) : writeCh.writeValue(bytes);
+  });
+  return writeQueue;
+}
+
+function startData() {
+  dataStopped = false;
+  link.lastStartAt = performance.now();
+  return send('sensor');
+}
+
+function keepAlive() {
+  link.kaSent++;
+  send('keepAlive').catch(e => {
+    link.kaFailed++;
+    if (link.kaFailed === 1) log(`Keep-alive failed: ${e.name}: ${e.message}`);
+  });
+}
+
+function onBleData(e) {
+  const dv = e.target.value, now = performance.now();
+  link.lastPacketAt = now;
+  if (dv.byteLength < 60) {
+    // The controller sometimes falls back to short packets; asking for sensor data again fixes it.
+    if (!link.shortLogged) {
+      link.shortLogged = true;
+      log(`Got a ${dv.byteLength}-byte packet instead of 60. Asking for sensor data again.`);
+    }
+    if (!dataStopped && now - link.lastStartAt > 5000) startData().catch(() => {});
+    return;
+  }
+  onPacket(dv);
+}
+
+async function openSession() {
+  const server = await device.gatt.connect();
+  const service = await server.getPrimaryService(SERVICE);
+  notifyCh = await service.getCharacteristic(CH_NOTIFY);
+  const w = await service.getCharacteristic(CH_WRITE);
+  notifyCh.addEventListener('characteristicvaluechanged', onBleData);
+  await notifyCh.startNotifications();
+  writeCh = w; writeQueue = Promise.resolve();
+  resetMotion();
+  await startData();
+  const now = performance.now();
+  Object.assign(link, { connectedAt: now, lastPacketAt: now, kaSent: 0, kaFailed: 0, shortLogged: false });
+  source = 'ble';
+  clearInterval(keepAliveTimer);
+  keepAliveTimer = setInterval(keepAlive, 10000);
+  readBattery(server);
+  setStatus('live', `Connected to ${deviceName()}`);
+  el.connectBtn.textContent = 'Disconnect';
+  el.hint.hidden = true; el.modeRow.hidden = false;
+}
+
+async function connect(showAll) {
+  if (source === 'sim') stopSim();
+  const askedAt = performance.now();
+  try {
+    setStatus('busy', 'Choosing a device…');
+    const services = [SERVICE, 'battery_service'];
+    device = await navigator.bluetooth.requestDevice(showAll
+      ? { acceptAllDevices: true, optionalServices: services }
+      : { filters: [{ namePrefix: 'Gear VR' }], optionalServices: services });
+  } catch (e) {
+    const cancelled = e.name === 'NotFoundError';
+    // A picker that closes within a fraction of a second was never shown to anyone.
+    if (cancelled && performance.now() - askedAt < 400) {
+      setStatus('error', 'This browser did not show a device picker');
+      log('No device picker appeared. Open this page in Google Chrome and allow Chrome to use Bluetooth in System Settings > Privacy & Security > Bluetooth.');
+    } else if (cancelled) {
+      setStatus('', 'Not connected');
+      log('No device chosen. If the controller was not listed, hold Home until its light blinks and make sure it is not connected to a phone.');
+    } else {
+      setStatus('error', 'Could not open the device picker');
+      log(`Device picker failed: ${e.name}: ${e.message}`);
+    }
+    return;
+  }
+  device.addEventListener('gattserverdisconnected', onDisconnected);
+  wantConnected = true; linking = true;
+  el.connectBtn.textContent = 'Disconnect';
+  setStatus('busy', `Connecting to ${deviceName()}…`);
+  log(`Chose ${device.name || device.id}`);
+  for (let attempt = 1; wantConnected && attempt <= 3; attempt++) {
+    try {
+      await openSession();
+      linking = false;
+      log('Connected. Asked the controller to start sending data.');
+      return;
+    } catch (e) {
+      log(`Connection attempt ${attempt} failed: ${e.name}: ${e.message}`);
+      await sleep(500);
+    }
+  }
+  linking = false; wantConnected = false;
+  if (device.gatt.connected) device.gatt.disconnect();
+  resetUi();
+  setStatus('error', 'Connection failed');
+}
+
+async function readBattery(server) {
+  try {
+    const svc = await server.getPrimaryService('battery_service');
+    const ch = await svc.getCharacteristic('battery_level');
+    const v = await ch.readValue();
+    el.battery.textContent = v.getUint8(0) + '%';
+  } catch (e) { el.battery.textContent = '–'; log('Battery level not available'); }
+}
+
+function resetUi() {
+  el.connectBtn.textContent = 'Connect controller';
+  el.hint.hidden = false; el.modeRow.hidden = true;
+  el.battery.textContent = '–';
+}
+
+function onDisconnected() {
+  const now = performance.now(), wasLive = source === 'ble';
+  clearInterval(keepAliveTimer); keepAliveTimer = null;
+  writeCh = null; notifyCh = null;
+  if (wasLive) {
+    source = 'none';
+    if (wantConnected) {
+      log(`Controller disconnected after ${duration(now - link.connectedAt)}. Last data ${((now - link.lastPacketAt) / 1000).toFixed(1)} s before that; keep-alives sent ${link.kaSent}, failed ${link.kaFailed}.`);
+    } else {
+      log('Disconnected');
+      resetUi(); setStatus('', 'Not connected');
+    }
+  }
+  if (wantConnected && !linking) reconnect();
+}
+
+// The controller switches itself off when left idle. Keep trying so it comes back when woken.
+async function reconnect() {
+  linking = true;
+  setStatus('busy', 'Controller disconnected. Press a button on it to reconnect…');
+  log('Waiting for the controller. It sleeps when left idle; press a button to wake it.');
+  for (let attempt = 1; wantConnected && attempt <= 90; attempt++) {
+    try {
+      await openSession();
+      linking = false;
+      log('Reconnected');
+      return;
+    } catch (e) {
+      if (attempt === 1 || attempt % 15 === 0) log(`Reconnect attempt ${attempt} failed: ${e.name}: ${e.message}`);
+      await sleep(2000);
+    }
+  }
+  linking = false;
+  if (wantConnected) {
+    wantConnected = false;
+    log('Stopped trying to reconnect. Choose Connect controller to try again.');
+    setStatus('', 'Controller disconnected');
+  } else {
+    setStatus('', 'Not connected');
+  }
+  resetUi();
+}
+
+async function disconnect() {
+  wantConnected = false;
+  const wasLive = source === 'ble';
+  if (writeCh) { try { await send('off'); } catch (e) { /* already gone */ } }
+  if (device) device.gatt.disconnect();
+  if (!wasLive) { resetUi(); setStatus('', 'Not connected'); }
+}
+
+// If data stops while the link is still up, ask for it again.
+function watchData() {
+  if (source !== 'ble' || !writeCh || dataStopped) return;
+  const now = performance.now();
+  if (now - link.lastPacketAt > 3000 && now - link.lastStartAt > 5000) {
+    log('No data for 3 s. Asked the controller to start again.');
+    startData().catch(() => {});
+  }
+}
+
+/* ---------- Simulation: builds real 60-byte packets and feeds them through the same parser ---------- */
+let simTimer = null, simPrevQ = null, simPrevT = 0, simStart = 0;
+const G = 9.80665, EARTH_FIELD = [0, 22, -42];
+
+function simPose(t) {
+  const yaw = 0.9 * Math.sin(0.5 * t), pitch = 0.5 * Math.sin(0.8 * t) + 0.15, roll = 0.6 * Math.sin(1.1 * t);
+  return qmul(qmul(qaxis(0, 0, 1, yaw), qaxis(1, 0, 0, pitch)), qaxis(0, 1, 0, roll));
+}
+
+function simTick() {
+  const now = performance.now() / 1000;
+  const span = Math.min(0.5, now - simPrevT);
+  const samples = [];
+  let q = simPrevQ;
+  for (let i = 1; i <= 3; i++) {
+    const t = simPrevT + span * i / 3 - simStart;
+    const qi = simPose(t);
+    const d = qmul(qconj(q), qi), dt = span / 3 || 1e-3;
+    const R = qmatrix(qi);
+    samples.push({
+      t: Math.round(t * 1e6),
+      g: [2 * d[1] / dt, 2 * d[2] / dt, 2 * d[3] / dt],
+      a: [G * R[2][0], G * R[2][1], G * R[2][2]],
+    });
+    q = qi;
+  }
+  const R = qmatrix(q);
+  const mag = [0, 1, 2].map(j => R[0][j] * EARTH_FIELD[0] + R[1][j] * EARTH_FIELD[1] + R[2][j] * EARTH_FIELD[2]);
+  const t = now - simStart, phase = t % 12;
+  let touch = { x: 0, y: 0 }, buttons = 0;
+  if (phase < 5) {
+    touch = { x: Math.round(157.5 + 110 * Math.cos(t * 2.2)), y: Math.round(157.5 + 110 * Math.sin(t * 2.2)) };
+    if (phase > 3.6 && phase < 4.4) buttons |= BTN.pad;
+  } else {
+    const order = [BTN.trigger, BTN.back, BTN.volUp, BTN.volDown, BTN.trigger];
+    const slot = Math.floor((phase - 5) / 1.4);
+    if ((phase - 5) % 1.4 < 0.8 && order[slot]) buttons |= order[slot];
+  }
+  simPrevQ = q; simPrevT = simPrevT + span;
+  onPacket(encodePacket({ samples, mag, touch, temp: 29, buttons }));
+}
+
+function startSim() {
+  if (source === 'ble' || wantConnected) return;
+  resetMotion();
+  simStart = performance.now() / 1000; simPrevT = simStart; simPrevQ = simPose(0);
+  source = 'sim';
+  simTimer = setInterval(simTick, 20);
+  el.simBtn.textContent = 'Stop simulation';
+  setStatus('live', 'Simulation running');
+  el.battery.textContent = '–';
+  log('Simulation started (generated packets, no controller)');
+}
+
+function stopSim() {
+  clearInterval(simTimer); simTimer = null;
+  if (source === 'sim') source = 'none';
+  el.simBtn.textContent = 'Run simulation';
+  setStatus('', 'Not connected');
+  log('Simulation stopped');
+}
+
+/* ---------- Wiring ---------- */
+el.connectBtn.addEventListener('click', () => (wantConnected ? disconnect() : connect(false)));
+el.allBtn.addEventListener('click', () => connect(true));
+el.simBtn.addEventListener('click', () => (source === 'sim' ? stopSim() : startSim()));
+$('recenterBtn').addEventListener('click', recenter);
+el.modeRow.addEventListener('click', e => {
+  const name = e.target.dataset && e.target.dataset.cmd;
+  if (!name) return;
+  if (name === 'off') dataStopped = true;
+  (name === 'sensor' ? startData() : send(name))
+    .then(() => log(name === 'sensor' ? 'Asked the controller to restart data' : 'Asked the controller to stop data'))
+    .catch(err => log(`Command failed: ${err.message}`));
+});
+window.addEventListener('resize', () => { state.dirty = true; });
+
+// Embedded preview panes (Electron) expose the Bluetooth API but never show a device picker.
+const embeddedPane = /\b(Claude|Electron)\//.test(navigator.userAgent);
+if (embeddedPane) {
+  $('unsupported').textContent = 'This preview pane can\'t show the Bluetooth device picker, so the controller can\'t be connected here. Open ' + location.origin + ' in Google Chrome instead. The simulation works here.';
+}
+if (!navigator.bluetooth || embeddedPane) {
+  $('unsupported').hidden = false;
+  el.connectBtn.disabled = true;
+  el.allBtn.hidden = true;
+}
+
+setInterval(() => { updateRate(); watchData(); }, 250);
+state.dirty = true;
+requestAnimationFrame(render);
+
+// Exposed for testing from the console.
+window.gearvr = { parsePacket, encodePacket, state, onPacket, displayQuat, simPose, startSim, stopSim };
+</script>
+</body>
+</html>

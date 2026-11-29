@@ -1,0 +1,21 @@
+[package]
+name = "gearvr-controller"
+description = "Read the Samsung Gear VR Controller (ET-YO324) over Bluetooth LE: packet decoding, orientation tracking and a btleplug transport"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../README.md"
+keywords = ["gearvr", "bluetooth", "ble", "controller", "imu"]
+categories = ["hardware-support"]
+
+[features]
+default = ["ble"]
+# Bluetooth transport. Without it the crate is a dependency-free packet decoder and orientation filter.
+ble = ["dep:btleplug", "dep:futures", "dep:uuid", "dep:tokio"]
+
+[dependencies]
+btleplug = { version = "0.13.5", optional = true }
+futures = { version = "0.3.34", optional = true }
+tokio = { version = "1.54.1", features = ["time", "sync", "rt", "macros"], optional = true }
+uuid = { version = "1.29.3", optional = true }
