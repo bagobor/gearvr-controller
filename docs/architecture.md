@@ -2,7 +2,8 @@
 
 How the library is put together, and how the controller's data gets from its radio to
 whatever a program does with it. For the bytes themselves, see
-[How the controller talks](protocol.md).
+[How the controller talks](protocol.md). For building, testing and publishing, see
+[Development](development.md).
 
 Everything that uses the library is called a **client** here. This repository has three:
 the terminal demo, the graphical demo, and the graphical demo's web page. They differ in
@@ -284,33 +285,3 @@ sequenceDiagram
 The graphical demo's web page works this way. Its JavaScript holds the Web Bluetooth
 connection and passes each packet's bytes to the Rust code, which is the same code the
 desktop window runs.
-
-## How it gets published
-
-Two things are published from this repository, each from a different trigger.
-
-```mermaid
-flowchart LR
-    DEV(["A push to main"]):::trigger
-    TAG(["cargo publish,<br/>run by hand"]):::trigger
-
-    ACTIONS["GitHub Actions<br/>builds the web demo"]:::external
-    PAGES[/"GitHub Pages<br/>the demo pages"/]:::output
-    CRATES["crates.io<br/>gearvr-controller"]:::library
-    DOCS[/"docs.rs<br/>the library's reference"/]:::output
-
-    DEV --> ACTIONS --> PAGES
-    TAG -->|"the library only"| CRATES
-    CRATES -->|"builds by itself"| DOCS
-
-    classDef trigger fill:#f5c95f,stroke:#a8790a,color:#1b1f27,stroke-width:2px
-    classDef library fill:#3b68b5,stroke:#24457f,color:#ffffff,stroke-width:2px
-    classDef external fill:#5b6472,stroke:#3b424d,color:#ffffff,stroke-width:2px
-    classDef output fill:#b8455f,stroke:#7f2a3e,color:#ffffff,stroke-width:2px
-```
-
-- **The library** goes to crates.io when someone runs `cargo publish -p gearvr-controller`.
-  The demos are marked `publish = false`. The reference documentation on docs.rs is built
-  from each version on crates.io, with no step here.
-- **The demo pages** are rebuilt and published on every push to `main`. See
-  [.github/workflows/pages.yml](../.github/workflows/pages.yml).

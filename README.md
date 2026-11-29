@@ -95,40 +95,21 @@ applies here too.
 ### In a web page
 
 The same app builds for the browser. It draws with WebGPU, which current Chrome, Edge and
-Safari have. The published copy is at
-<https://bagobor.github.io/gearvr-controller/viewer.html>.
+Safari have. Open it at <https://bagobor.github.io/gearvr-controller/viewer.html>.
 
-To run your own copy, build it once, and again after changing the code:
-
-```bash
-./web/build.sh
-```
-
-The script needs the `wasm32-unknown-unknown` target (`rustup target add
-wasm32-unknown-unknown`). It installs the matching `wasm-bindgen` tool into `target/` if
-you do not have it, and writes the result to `web/pkg`. Then serve the `web` folder:
-
-```bash
-python3 -m http.server 8712 --bind 127.0.0.1 --directory web
-```
-
-Open <http://localhost:8712/viewer.html>. The page starts with the simulated controller.
-**Connect controller** switches to a real one; that needs Web Bluetooth, so Chrome or Edge
-on a computer. The page's JavaScript holds the Bluetooth connection and hands each packet
-to the Rust code, which is the same scene the desktop window shows.
+The page starts with the simulated controller. **Connect controller** switches to a real
+one; that needs Web Bluetooth, so Chrome or Edge on a computer. The page's JavaScript holds
+the Bluetooth connection and hands each packet to the Rust code, which is the same scene
+the desktop window shows.
 
 ## Run the browser demo
 
-The published copy is at <https://bagobor.github.io/gearvr-controller/>. To run your own
-copy, serve the folder locally. Web Bluetooth only works in Chrome or Edge, and only on
-`localhost` or HTTPS:
+Open <https://bagobor.github.io/gearvr-controller/> and choose **Connect controller**, or
+**Run simulation** to see it without one. Connecting needs Web Bluetooth, so Chrome or Edge
+on a computer.
 
-```bash
-python3 -m http.server 8712 --bind 127.0.0.1 --directory web
-```
-
-Then open <http://localhost:8712> in Chrome and choose **Connect controller**, or **Run
-simulation** to see it without one.
+To build and serve either page from your own copy, see
+[Run the web pages from your own copy](https://github.com/bagobor/gearvr-controller/blob/main/docs/development.md#run-the-web-pages-from-your-own-copy).
 
 ## Use the library
 
@@ -218,33 +199,9 @@ is drawn in
 
 ## Development
 
-```bash
-cargo test --workspace
-```
-
-```bash
-cargo clippy --workspace --all-targets -- -D warnings
-```
-
-The graphical demo has code that only the browser build compiles. Check that too:
-
-```bash
-cargo clippy -p gearvr-viewer --lib --target wasm32-unknown-unknown -- -D warnings
-```
-
-Every push to `main` rebuilds the browser version and publishes the `web` folder to GitHub
-Pages. The steps are in [.github/workflows/pages.yml](https://github.com/bagobor/gearvr-controller/blob/main/.github/workflows/pages.yml).
-
-Both pictures on this page are generated. After changing the terminal view or the
-graphical demo, redraw them:
-
-```bash
-cargo run -p gearvr-demo --example screenshot -- docs/terminal-demo.svg
-```
-
-```bash
-cargo run --release -p gearvr-viewer -- --screenshot docs/viewer.png
-```
+How to check a change, run the web pages from your own copy, redraw the pictures on this
+page, and how the library and the demo pages get published is in
+[Development](https://github.com/bagobor/gearvr-controller/blob/main/docs/development.md).
 
 ## Credits
 
