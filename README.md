@@ -8,7 +8,9 @@ repository reads it directly:
   simulated controller, and a Bluetooth connection that reconnects by itself.
 - **`gearvr-demo`** is a terminal app built on the library. It shows the controller turning
   in 3D, the touchpad, the buttons and live sensor traces.
-- **`web/`** is a single-page browser demo that does the same over Web Bluetooth.
+- **`gearvr-viewer`** is a graphical app built on the library, drawn with
+  [wgpu](https://wgpu.rs). The controller turns in 3D and paints where you point it.
+- **`web/`** is a single-page browser demo that shows the same readings over Web Bluetooth.
 
 ![The terminal demo: a wireframe of the controller turning in 3D, the touchpad with a finger on it, the six buttons, and live traces of acceleration, rotation and magnetic field](docs/terminal-demo.svg)
 
@@ -19,7 +21,9 @@ from the program's own output.
 
 - The browser demo has been used with a real controller, in Chrome on macOS.
 - The Rust packet decoder is checked against a packet captured from that controller.
-- The orientation filter, the simulator and the terminal view are covered by tests.
+- The orientation filter, the simulator, the terminal view and the graphical demo's scene
+  are covered by tests.
+- The graphical demo has been run on macOS with the simulated controller only.
 - **The Rust Bluetooth connection has not yet been run against a real controller.** It
   compiles and follows the same steps as the browser demo. Treat it as untested until you
   have seen it connect.
@@ -45,6 +49,35 @@ instead of the full-screen view.
 On macOS the terminal you run this in needs the Bluetooth permission. macOS asks the first
 time; you can also turn it on in System Settings → Privacy & Security → Bluetooth. On Linux
 the program talks to BlueZ, which needs `libdbus-1-dev` and `pkg-config` to build.
+
+## Run the graphical demo
+
+![The graphical demo: a 3D model of the controller seen from behind, pointing a thin ray at a grid dome with five coloured brush strokes painted on it](docs/viewer.png)
+
+The controller sits inside a dome and you paint on it by pointing. Try it without a
+controller:
+
+```bash
+cargo run --release -p gearvr-viewer -- --simulate
+```
+
+With a controller, press any button on it to wake it, then:
+
+```bash
+cargo run --release -p gearvr-viewer
+```
+
+| On the controller | |
+|---|---|
+| Trigger | Paint while held |
+| Touchpad click | Next colour |
+| Volume up, volume down | Bigger brush, smaller brush |
+| Back, held for a moment | Wipe the drawing |
+| Home | Make the direction it points the new "straight ahead" |
+
+In the window, `r` recenters, `c` wipes the drawing, and `q` or Esc quits. The window's
+title shows the connection, the battery and the brush. The Bluetooth permission note above
+applies here too.
 
 ## Run the browser demo
 
@@ -175,11 +208,15 @@ cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 ```
 
-The picture at the top of this page is generated. After changing the terminal view, redraw
-it:
+Both pictures on this page are generated. After changing the terminal view or the
+graphical demo, redraw them:
 
 ```bash
 cargo run -p gearvr-demo --example screenshot -- docs/terminal-demo.svg
+```
+
+```bash
+cargo run --release -p gearvr-viewer -- --screenshot docs/viewer.png
 ```
 
 ## Credits

@@ -1,5 +1,5 @@
 [workspace]
-members = ["gearvr-controller", "gearvr-demo"]
+members = ["gearvr-controller", "gearvr-demo", "gearvr-viewer"]
 resolver = "2"
 
 [workspace.package]

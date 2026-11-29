@@ -1,0 +1,15 @@
+[package]
+name = "gearvr-viewer"
+description = "Graphical demo for the gearvr-controller crate: a 3D controller you point and draw with, rendered with wgpu"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+gearvr-controller = { version = "0.1.0", path = "../gearvr-controller" }
+png = "0.18.1"
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "time"] }
+wgpu = "30.0.2"
+winit = "0.30.13"
