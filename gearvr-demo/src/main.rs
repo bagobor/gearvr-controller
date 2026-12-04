@@ -138,6 +138,9 @@ fn main() -> ExitCode {
 fn run_screen(mut source: Source, simulated: bool) -> io::Result<()> {
     let mut terminal = ratatui::try_init()?;
     let mut app = App::new(simulated, Instant::now());
+    // When m was last seen. A held key arrives as a run of presses, and only the first
+    // of them may turn the magnetometer over.
+    let mut last_m: Option<Instant> = None;
     let result = (|| loop {
         let now = Instant::now();
         source.drain(|event| app.on_event(event, now));
@@ -154,7 +157,14 @@ fn run_screen(mut source: Source, simulated: bool) -> io::Result<()> {
                         }
                         KeyCode::Char('q') | KeyCode::Esc => return Ok(()),
                         KeyCode::Char('r') => app.recenter(Instant::now()),
-                        KeyCode::Char('m') => app.toggle_magnetometer(Instant::now()),
+                        KeyCode::Char('m') => {
+                            let now = Instant::now();
+                            let held = Duration::from_millis(600);
+                            if last_m.is_none_or(|last| now.duration_since(last) > held) {
+                                app.toggle_magnetometer(now);
+                            }
+                            last_m = Some(now);
+                        }
                         _ => {}
                     }
                 }

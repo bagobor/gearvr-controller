@@ -187,6 +187,27 @@ impl MagCalibrator {
         MagCalibrator::default()
     }
 
+    /// A calibrator that starts out knowing what the gyroscope reads at rest.
+    pub(crate) fn with_bias(bias: GyroBias) -> MagCalibrator {
+        MagCalibrator {
+            bias,
+            ..MagCalibrator::new()
+        }
+    }
+
+    /// The packets to come do not follow on from the ones before, as after a reconnect.
+    /// Everything learned is kept.
+    pub(crate) fn interrupted(&mut self) {
+        self.window.clear();
+        self.last_sample = None;
+        self.bias.interrupted();
+    }
+
+    #[cfg(test)]
+    pub(crate) fn gyro_bias(&self) -> Option<[f32; 3]> {
+        self.bias.known()
+    }
+
     /// Feeds one packet. Packets must arrive in order.
     pub fn update(&mut self, packet: &Packet) {
         // Follow the turning with the gyroscope alone. It drifts, but over the second at
@@ -227,7 +248,10 @@ impl MagCalibrator {
             return;
         };
         let change = [0, 1, 2].map(|k| entry.reading[k] - prev.reading[k]);
-        if dot(change, change) > MagCalibrator::MAX_STEP * MagCalibrator::MAX_STEP {
+        // After a run of empty readings the last one kept is too old to compare with: the
+        // gyroscope's drift since then is no longer small.
+        let stale = elapsed_us(prev.stamp, entry.stamp) > MagCalibrator::MAX_GAP_US;
+        if stale || dot(change, change) > MagCalibrator::MAX_STEP * MagCalibrator::MAX_STEP {
             self.window.clear();
             self.window.push_back(entry);
             return;
@@ -746,6 +770,32 @@ mod tests {
         }
         let calibration = calibrator.calibration().expect("twelve seconds");
         assert!(error(calibration, OFFSET) < 1.5, "{calibration:?}");
+    }
+
+    #[test]
+    fn readings_are_not_compared_across_a_long_run_of_empty_ones() {
+        let mut calibrator = MagCalibrator::new();
+        for (i, mut packet) in packets(STEADY).take(69 * 4 + 1).enumerate() {
+            // Nothing from the magnetometer during the third second.
+            if (69 * 2..69 * 3).contains(&i) {
+                packet.mag = [0.0; 3];
+            }
+            calibrator.update(&packet);
+            if i == 69 * 3 {
+                assert_eq!(calibrator.window.len(), 1);
+            }
+        }
+        assert_eq!(calibrator.window.len(), 70);
+    }
+
+    #[test]
+    fn an_interruption_keeps_what_was_learned() {
+        let mut calibrator = learn(STEADY, 10.0);
+        let learned = calibrator.calibration();
+        assert!(learned.is_some());
+        calibrator.interrupted();
+        assert!(calibrator.window.is_empty() && calibrator.last_sample.is_none());
+        assert_eq!(calibrator.calibration(), learned);
     }
 
     #[test]

@@ -112,6 +112,13 @@ impl GyroBias {
         self.start_over();
     }
 
+    /// The packets to come do not follow on from the ones before, as after a reconnect.
+    /// The bias learned so far is kept.
+    pub(crate) fn interrupted(&mut self) {
+        self.start_over();
+        self.last_sample = None;
+    }
+
     /// Looks at a new second from the next packet on. The bias learned so far is kept.
     fn start_over(&mut self) {
         *self = GyroBias {

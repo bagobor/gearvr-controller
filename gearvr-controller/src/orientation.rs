@@ -230,8 +230,19 @@ impl Orientation {
     ///
     /// Turning it off forgets what was learned.
     pub fn use_magnetometer(&mut self, on: bool) {
-        if on != self.compass.is_some() {
-            self.compass = on.then(Compass::default);
+        if on == self.compass.is_some() {
+            return;
+        }
+        if on {
+            self.compass = Some(Compass {
+                // What the gyroscope reads at rest is already known here.
+                calibrator: MagCalibrator::with_bias(self.bias.clone()),
+                ..Compass::default()
+            });
+        } else if self.compass.take().is_some_and(|compass| compass.snap) {
+            // "Straight ahead" was being kept for the magnetometer to bring back after
+            // `reset`. Without it, this is a reset without the magnetometer.
+            self.yaw_offset = 0.0;
         }
     }
 
@@ -429,9 +440,15 @@ impl Orientation {
             }
             _ => 0.0,
         };
+        // The packets to come do not follow on from the ones before.
+        let mut bias = self.bias.clone();
+        bias.interrupted();
+        if let Some(compass) = &mut compass {
+            compass.calibrator.interrupted();
+        }
         *self = Orientation {
             gain: self.gain,
-            bias: self.bias.clone(),
+            bias,
             yaw_offset,
             compass,
             ..Orientation::new()
@@ -774,6 +791,44 @@ mod tests {
             "moved {}",
             after - before
         );
+    }
+
+    #[test]
+    fn turning_the_magnetometer_on_passes_the_gyroscope_bias_along() {
+        let mut o = Orientation::new();
+        for i in 0..69 * 2u32 {
+            let sample = |n: u32| ImuSample {
+                timestamp_us: (3 * i + n) * SAMPLE_INTERVAL_US,
+                gyro: [-0.032, 0.039, -0.012],
+                accel: [0.0, 0.0, G],
+            };
+            o.update(&Packet {
+                samples: [0, 1, 2].map(sample),
+                mag: [158.0, 287.0, 78.0],
+                ..Packet::default()
+            });
+        }
+        assert!(o.gyro_bias().is_some());
+        o.use_magnetometer(true);
+        assert_eq!(o.mag_calibrator().unwrap().gyro_bias(), o.gyro_bias());
+    }
+
+    #[test]
+    fn turning_the_magnetometer_off_after_a_reconnect_forgets_straight_ahead() {
+        let mut controller = controller();
+        let mut o = Orientation::new();
+        o.use_magnetometer(true);
+        while controller.elapsed() < 20.0 {
+            o.update(&controller.next_packet());
+        }
+        o.recenter();
+        assert!(o.yaw_offset != 0.0);
+
+        // Kept for the magnetometer to bring back, which it now never will.
+        o.reset();
+        assert!(o.yaw_offset != 0.0);
+        o.use_magnetometer(false);
+        assert_eq!(o.yaw_offset, 0.0);
     }
 
     #[test]
