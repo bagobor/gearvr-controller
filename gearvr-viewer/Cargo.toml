@@ -12,13 +12,13 @@ publish = false
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-gearvr-controller = { version = "0.1.0", path = "../gearvr-controller", default-features = false }
+gearvr-controller = { version = "0.2.0", path = "../gearvr-controller", default-features = false }
 web-time = "1.1.0"
 wgpu = "30.0.2"
 winit = "0.30.13"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-gearvr-controller = { version = "0.1.0", path = "../gearvr-controller", features = ["ble"] }
+gearvr-controller = { version = "0.2.0", path = "../gearvr-controller", features = ["ble"] }
 png = "0.18.1"
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "time"] }
 

@@ -131,7 +131,7 @@ To build and serve either page from your own copy, see
 
 ```toml
 [dependencies]
-gearvr-controller = "0.1"
+gearvr-controller = "0.2"
 tokio = { version = "1", features = ["macros", "rt"] }
 ```
 
@@ -176,7 +176,7 @@ Decoding and orientation tracking have no dependencies. To use them with your ow
 code, or on a platform btleplug does not cover, turn the default feature off:
 
 ```toml
-gearvr-controller = { version = "0.1", default-features = false }
+gearvr-controller = { version = "0.2", default-features = false }
 ```
 
 ```rust
