@@ -1,7 +1,8 @@
 # Development
 
-How to check a change, run the web pages from your own copy, redraw the README's pictures,
-and how the library and the demo pages get published. For how the code is put together, see
+This page covers checking a change, running the web pages from your own copy, redrawing the
+README's pictures, and publishing the library and the demo pages. For how the code is put
+together, see
 [Architecture](architecture.md).
 
 You need [Rust](https://rustup.rs). On Linux the Bluetooth code talks to BlueZ, which needs
@@ -67,7 +68,7 @@ cargo run --release -p gearvr-viewer -- --screenshot docs/viewer.png
 
 ## How it gets published
 
-Two things are published from this repository, each from a different trigger.
+This repository publishes two things, each from its own trigger.
 
 ```mermaid
 flowchart LR
@@ -90,12 +91,12 @@ flowchart LR
 ```
 
 - **The library** goes to crates.io when someone runs `cargo publish -p gearvr-controller`.
-  The demos are marked `publish = false`. The reference documentation on docs.rs is built
-  from each version on crates.io, with no step here.
-- **The demo pages** are rebuilt and published on every push to `main`: GitHub Actions
-  builds the browser version and publishes the `web` folder to GitHub Pages. The steps are
+  The demos are marked `publish = false`. docs.rs builds the reference documentation from
+  each version on crates.io, with no step here.
+- **The demo pages** go out on every push to `main`: GitHub Actions builds the browser
+  version and publishes the `web` folder to GitHub Pages. The steps are
   in [.github/workflows/pages.yml](../.github/workflows/pages.yml).
 - **The README is also the crate's page on crates.io**, which shows it from the library's
   folder. A relative link or picture breaks there, so the README writes pictures and links
-  to files in this repository as full addresses. The pages in `docs` are only read on
-  GitHub and can use relative links.
+  to files in this repository as full addresses. People read the pages in `docs` on
+  GitHub, so those can use relative links.
