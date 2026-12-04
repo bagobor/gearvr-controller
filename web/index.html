@@ -345,7 +345,8 @@ function parsePacket(dv) {
   const b54 = dv.getUint8(54), b55 = dv.getUint8(55), b56 = dv.getUint8(56);
   return {
     samples,
-    mag: [50, 48, 52].map(o => dv.getInt16(o, true) * MAG_SCALE),   // stored in y, x, z order
+    // The magnetometer's y and z axes point opposite to the other sensors'.
+    mag: [48, 50, 52].map((o, k) => (k ? -1 : 1) * dv.getInt16(o, true) * MAG_SCALE),
     touch: { x: ((b54 & 0x0F) << 6) | ((b55 & 0xFC) >> 2), y: ((b55 & 0x03) << 8) | b56 },
     temp: dv.getUint8(57),
     buttons: dv.getUint8(58),
@@ -363,7 +364,7 @@ function encodePacket(p) {
       dv.setInt16(b + 10 + 2 * k, i16(s.g[k] / GYR_SCALE), true);
     }
   });
-  [50, 48, 52].forEach((o, k) => dv.setInt16(o, i16(p.mag[k] / MAG_SCALE), true));
+  [48, 50, 52].forEach((o, k) => dv.setInt16(o, i16((k ? -1 : 1) * p.mag[k] / MAG_SCALE), true));
   const x = p.touch.x & 0x3FF, y = p.touch.y & 0x3FF;
   dv.setUint8(54, (x >> 6) & 0x0F);
   dv.setUint8(55, ((x & 0x3F) << 2) | ((y >> 8) & 0x03));

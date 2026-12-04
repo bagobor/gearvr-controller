@@ -9,7 +9,7 @@
 //! | 0–15   | Motion sample 1: `u32` time (µs), accel xyz, gyro xyz (`i16` each)   |
 //! | 16–31  | Motion sample 2, same layout                                         |
 //! | 32–47  | Motion sample 3, same layout                                         |
-//! | 48–53  | Magnetometer, `i16` each, stored in y, x, z order                    |
+//! | 48–53  | Magnetometer xyz, `i16` each; its y and z point the other way        |
 //! | 54–56  | Touchpad position: two 10-bit values packed into 20 bits             |
 //! | 57     | Temperature                                                          |
 //! | 58     | Buttons, one bit each; bit 6 is set while nothing is pressed         |
@@ -41,6 +41,19 @@ pub const MAG_SCALE: f32 = 0.06;
 pub const TOUCH_MAX: u16 = 315;
 /// Typical spacing of motion samples, in microseconds (about 206 samples per second).
 pub const SAMPLE_INTERVAL_US: u32 = 4850;
+/// The controller's clock starts again from zero when it reaches this many microseconds,
+/// which is every seven minutes.
+pub const CLOCK_WRAP_US: u32 = 0x1900_0000;
+
+/// Microseconds from one sample's `timestamp_us` to a later one's, counted across the
+/// controller's clock starting again from zero.
+pub fn elapsed_us(earlier: u32, later: u32) -> u32 {
+    if later >= earlier {
+        later - earlier
+    } else {
+        later.wrapping_add(CLOCK_WRAP_US).wrapping_sub(earlier)
+    }
+}
 
 /// A command written to the controller.
 ///
@@ -70,7 +83,8 @@ impl Command {
 /// One gyroscope and accelerometer reading. Each packet carries three.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ImuSample {
-    /// The controller's clock in microseconds. Wraps about every 71.6 minutes.
+    /// The controller's clock in microseconds. It starts again from zero at
+    /// [`CLOCK_WRAP_US`]; [`elapsed_us`] gives the time between two samples.
     pub timestamp_us: u32,
     /// Acceleration in m/s², including gravity (about +9.8 on the axis pointing up).
     pub accel: [f32; 3],
@@ -186,7 +200,8 @@ impl Touch {
 pub struct Packet {
     /// Three consecutive motion samples, oldest first.
     pub samples: [ImuSample; 3],
-    /// Magnetic field in µT (x, y, z), uncalibrated.
+    /// Magnetic field in µT (x, y, z) as the sensor reads it, which includes a large offset
+    /// from the controller's own parts. [`crate::MagCalibrator`] learns that offset.
     pub mag: [f32; 3],
     /// Finger position, or `None` when the pad is not touched.
     pub touch: Option<Touch>,
@@ -215,8 +230,10 @@ impl fmt::Display for ParseError {
 
 impl std::error::Error for ParseError {}
 
-/// Magnetometer byte offsets for x, y, z (the wire order is y, x, z).
-const MAG_OFFSETS: [usize; 3] = [50, 48, 52];
+/// Magnetometer byte offsets and signs for x, y, z. The magnetometer's own y and z axes
+/// point opposite to the accelerometer's and gyroscope's, so they are turned round here to
+/// give all three sensors the same axes.
+const MAG_AXES: [(usize, f32); 3] = [(48, 1.0), (50, -1.0), (52, -1.0)];
 
 impl Packet {
     /// Decodes a notification from [`NOTIFY_UUID`].
@@ -242,7 +259,7 @@ impl Packet {
 
         Ok(Packet {
             samples,
-            mag: MAG_OFFSETS.map(|o| i16_at(o) * MAG_SCALE),
+            mag: MAG_AXES.map(|(o, sign)| sign * i16_at(o) * MAG_SCALE),
             touch: (x != 0 || y != 0).then_some(Touch { x, y }),
             temperature: data[57],
             buttons: Buttons::from_bits(data[58]),
@@ -265,8 +282,8 @@ impl Packet {
                 put(base + 10 + 2 * k, sample.gyro[k], GYRO_SCALE);
             }
         }
-        for (k, o) in MAG_OFFSETS.into_iter().enumerate() {
-            put(o, self.mag[k], MAG_SCALE);
+        for (k, (o, sign)) in MAG_AXES.into_iter().enumerate() {
+            put(o, sign * self.mag[k], MAG_SCALE);
         }
         for (i, sample) in self.samples.iter().enumerate() {
             out[i * 16..i * 16 + 4].copy_from_slice(&sample.timestamp_us.to_le_bytes());
@@ -288,6 +305,13 @@ impl Packet {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn time_is_counted_across_the_clock_starting_again() {
+        assert_eq!(elapsed_us(51_924_275, 51_929_150), 4875);
+        // Two packets in a row from a real controller, seven minutes after it woke.
+        assert_eq!(elapsed_us(419_416_400, 575), 14_575);
+    }
 
     /// A packet captured from a real controller, held in the hand with a finger on the pad.
     const CAPTURED: [u8; 60] = [
@@ -324,9 +348,9 @@ mod tests {
         );
 
         assert!(
-            close(p.mag[0], -234.6, 0.1)
-                && close(p.mag[1], 182.4, 0.1)
-                && close(p.mag[2], -77.6, 0.1)
+            close(p.mag[0], 182.4, 0.1)
+                && close(p.mag[1], 234.6, 0.1)
+                && close(p.mag[2], 77.6, 0.1)
         );
         assert_eq!(p.touch, Some(Touch { x: 287, y: 246 }));
         assert_eq!(p.temperature, 25);

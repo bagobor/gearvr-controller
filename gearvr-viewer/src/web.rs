@@ -33,6 +33,7 @@ enum Message {
     Simulate,
     Recenter,
     Clear,
+    Magnetometer,
 }
 
 thread_local! {
@@ -100,6 +101,12 @@ pub fn clear() {
     post(Message::Clear);
 }
 
+/// Turns holding the heading with the magnetometer off, or back on.
+#[wasm_bindgen]
+pub fn magnetometer() {
+    post(Message::Magnetometer);
+}
+
 fn element(id: &str) -> Option<Element> {
     web_sys::window()?.document()?.get_element_by_id(id)
 }
@@ -152,6 +159,7 @@ impl Platform for Web {
                 }
                 Message::Recenter => scene.recenter(),
                 Message::Clear => scene.clear(),
+                Message::Magnetometer => scene.toggle_magnetometer(),
             }
         }
         if let Some(simulated) = &mut self.simulated {

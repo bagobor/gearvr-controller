@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use crate::orientation::{Euler, Quat};
 use crate::protocol::{
-    Buttons, ImuSample, Packet, Touch, PACKET_LEN, SAMPLE_INTERVAL_US, TOUCH_MAX,
+    Buttons, ImuSample, Packet, Touch, CLOCK_WRAP_US, PACKET_LEN, SAMPLE_INTERVAL_US, TOUCH_MAX,
 };
 
 const GRAVITY: f32 = 9.80665;
@@ -23,6 +23,7 @@ const CYCLE: f64 = 4.0 * PI;
 #[derive(Clone, Debug, Default)]
 pub struct Simulator {
     sample_index: u64,
+    mag_offset: [f32; 3],
 }
 
 impl Simulator {
@@ -30,9 +31,18 @@ impl Simulator {
     pub const PACKET_INTERVAL: Duration = Duration::from_micros(3 * SAMPLE_INTERVAL_US as u64);
     /// The name the simulated controller reports.
     pub const NAME: &'static str = "Simulated controller";
+    /// The magnetic field the simulated controller sits in, in the world frame (µT).
+    pub const FIELD: [f32; 3] = FIELD;
 
     pub fn new() -> Simulator {
         Simulator::default()
+    }
+
+    /// Adds a constant offset (µT) to the magnetometer, as a real controller's batteries and
+    /// parts do. Without this the simulated magnetometer reads the bare field.
+    pub fn with_mag_offset(mut self, offset: [f32; 3]) -> Simulator {
+        self.mag_offset = offset;
+        self
     }
 
     /// Seconds of simulated time produced so far.
@@ -54,10 +64,10 @@ impl Simulator {
         }
         let t = time_of(self.sample_index - 1);
         let (touch, buttons) = inputs(t % CYCLE);
-        let to_body = Simulator::pose_at(t).conjugate();
+        let field = Simulator::pose_at(t).conjugate().rotate(FIELD);
         Packet {
             samples,
-            mag: to_body.rotate(FIELD),
+            mag: [0, 1, 2].map(|k| field[k] + self.mag_offset[k]),
             touch,
             temperature: 25,
             buttons,
@@ -105,8 +115,9 @@ fn sample_at(index: u64) -> ImuSample {
         .conjugate()
         .rotate([0.0, 0.0, GRAVITY]);
     ImuSample {
-        // The device clock is 32 bits of microseconds and wraps.
-        timestamp_us: (1_000_000 + index * SAMPLE_INTERVAL_US as u64) as u32,
+        // The device clock starts again from zero every `CLOCK_WRAP_US`.
+        timestamp_us: ((1_000_000 + index * SAMPLE_INTERVAL_US as u64) % CLOCK_WRAP_US as u64)
+            as u32,
         accel,
         gyro,
     }
@@ -140,6 +151,7 @@ fn inputs(c: f64) -> (Option<Touch>, Buttons) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::protocol::elapsed_us;
     use crate::Orientation;
 
     #[test]
@@ -150,7 +162,7 @@ mod tests {
             let p = sim.next_packet();
             for s in &p.samples {
                 if let Some(last) = last {
-                    assert_eq!(s.timestamp_us - last, SAMPLE_INTERVAL_US);
+                    assert_eq!(elapsed_us(last, s.timestamp_us), SAMPLE_INTERVAL_US);
                 }
                 last = Some(s.timestamp_us);
                 let g = s.accel.iter().map(|v| v * v).sum::<f32>().sqrt() / GRAVITY;

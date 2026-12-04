@@ -43,7 +43,7 @@ pub fn draw(frame: &mut Frame, app: &App) {
     let [accel, gyro, mag] = Layout::horizontal([Constraint::Fill(1); 3]).areas(traces);
     draw_trace(frame, accel, "Acceleration m/s²", &app.accel, 12.0);
     draw_trace(frame, gyro, "Rotation rad/s", &app.gyro, 2.0);
-    draw_trace(frame, mag, "Magnetic field µT", &app.mag, 50.0);
+    draw_trace(frame, mag, "Magnetic field µT", &app.magnetic_field(), 50.0);
 
     draw_log(frame, log, app);
     draw_footer(frame, footer, app);
@@ -63,6 +63,7 @@ fn draw_header(frame: &mut Frame, area: Rect, app: &App) {
         }
         facts.push(format!("{} °C", packet.temperature));
         facts.push(format!("{:.0} packets/s", app.rate));
+        facts.push(app.heading_status());
     }
     // On a narrow screen the status wins: drop facts, least important first, until the rest fits.
     let width_of = |facts: &[String]| facts.iter().map(|f| f.chars().count() + 4).sum::<usize>();
@@ -408,7 +409,9 @@ fn draw_footer(frame: &mut Frame, area: Rect, app: &App) {
         key("q"),
         Span::raw(" quit    "),
         key("r"),
-        Span::raw(" recenter (Home on the controller does the same)"),
+        Span::raw(" recenter (or press Home)    "),
+        key("m"),
+        Span::raw(" magnetometer"),
     ];
     if app.simulated {
         spans.push(Span::styled("    simulated data", ACTIVE));
@@ -429,7 +432,7 @@ mod tests {
     fn render(seconds: f64, width: u16, height: u16) -> String {
         let start = Instant::now();
         let mut app = App::new(true, start);
-        let mut sim = Simulator::new();
+        let mut sim = crate::app::simulator();
         app.on_event(
             Event::Connected {
                 name: Simulator::NAME.into(),
@@ -457,6 +460,8 @@ mod tests {
             "battery 80%",
             "25 °C",
             "69 packets/s",
+            "heading held",
+            "m magnetometer",
             "● Trigger",
             "○ Back",
             "not touched",

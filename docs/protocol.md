@@ -35,7 +35,7 @@ little-endian.
 | 0–15 | Motion sample 1: `u32` time in µs, then accelerometer x y z and gyroscope x y z as `i16` |
 | 16–31 | Motion sample 2, same layout, about 4850 µs later |
 | 32–47 | Motion sample 3 |
-| 48–53 | Magnetometer as `i16`, stored in y, x, z order |
+| 48–53 | Magnetometer x y z as `i16`; its y and z axes point the other way (see below) |
 | 54–56 | Touchpad: two 10-bit numbers, x then y, 0–315; both 0 means not touched |
 | 57 | Temperature |
 | 58 | Buttons: 1 trigger, 2 home, 4 back, 8 touchpad click, 16 volume up, 32 volume down. 64 is set while nothing is pressed |
@@ -45,6 +45,28 @@ little-endian.
 
 Scale factors: accelerometer × 9.80665 / 2048 gives m/s², gyroscope × 0.017453292 / 14.285
 gives rad/s, magnetometer × 0.06 gives µT.
+
+The magnetometer's y and z axes point opposite to the accelerometer's and gyroscope's, so
+the library negates them to give all three sensors one set of axes. This comes from
+recordings of one controller turned by hand: only with this arrangement does the field come
+out as the Earth's, about 45 µT pointing down at about 60° where it was measured, and turn
+the way the gyroscope says.
+
+The magnetometer reading is the surrounding field plus an offset from the controller's own
+parts. In the one packet captured so far the reading is about 300 µT, several times the
+Earth's field, so the offset has to be removed before the reading says anything about
+heading. The library's `MagCalibrator` learns it while the controller is in use.
+
+The time is the controller's own clock. It counts in steps of 25 µs and starts again from
+zero at 0x19000000 µs, which is every seven minutes.
+
+For the first ten or so packets after connecting the magnetometer reading is all zeros:
+no reading yet, not a field of zero.
+
+The gyroscope does not read zero at rest. On the one controller measured it read
+(-1.8, 2.3, -0.7) °/s lying on a table, creeping by about 0.1 °/s over five minutes as it
+warmed up, with noise of about 0.6 °/s per sample. The library learns this bias whenever the
+controller lies still for a second; held in a hand it is not still enough.
 
 Axes: x points right, y points forward out of the tip, z points up out of the touchpad face.
 

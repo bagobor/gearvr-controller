@@ -25,7 +25,11 @@ Usage: gearvr-demo [--simulate] [--plain]
   -h, --help   show this help
 
 Wake the controller by pressing any button on it. In the full-screen view,
-q quits and r recenters the heading.";
+q quits, r recenters the heading and m turns the magnetometer off or on.
+
+The magnetometer keeps the heading from drifting. It needs a few seconds of
+turning the controller about before it can; the top line says how far along
+that is.";
 
 /// Where controller events come from.
 enum Source {
@@ -103,7 +107,7 @@ fn main() -> ExitCode {
     };
     let source = if simulate {
         Source::Simulated {
-            controller: Simulator::new(),
+            controller: app::simulator(),
             started: Instant::now(),
             announced: false,
         }
@@ -150,6 +154,7 @@ fn run_screen(mut source: Source, simulated: bool) -> io::Result<()> {
                         }
                         KeyCode::Char('q') | KeyCode::Esc => return Ok(()),
                         KeyCode::Char('r') => app.recenter(Instant::now()),
+                        KeyCode::Char('m') => app.toggle_magnetometer(Instant::now()),
                         _ => {}
                     }
                 }

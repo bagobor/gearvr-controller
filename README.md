@@ -34,12 +34,17 @@ from the program's own output.
 - The Rust packet decoder is checked against a packet captured from that controller.
 - The orientation filter, the simulator, the terminal view and the graphical demo's scene
   are covered by tests.
+- **Holding the heading with the magnetometer works against the simulator only.**
+  Recordings of a real controller come close since the magnetometer's axes were put right,
+  but do not get as far as holding it. See "Things to know".
+- Learning the gyroscope's bias is checked against a recording of that controller lying
+  still: its heading then stays put where it used to turn 5° a minute.
 - The graphical demo has been run on macOS with the simulated controller only: as a
   desktop window, and as a web page in Chrome. The web page's Bluetooth code is copied from
   the browser demo's, but that copy has not yet been run with a real controller.
-- **The Rust Bluetooth connection has not yet been run against a real controller.** It
-  compiles and follows the same steps as the browser demo. Treat it as untested until you
-  have seen it connect.
+- The Rust Bluetooth connection has found a real controller, connected and read it for
+  five minutes, from the graphical demo on macOS. Reconnecting after the controller wakes
+  has not been seen yet.
 
 ## Run the terminal demo
 
@@ -58,6 +63,11 @@ cargo run -p gearvr-demo
 `q` quits. `r` makes the direction the controller points the new "straight ahead"; the Home
 button on the controller does the same. Add `--plain` to print readings as lines of text
 instead of the full-screen view.
+
+The top line says what the magnetometer is doing. For the first few seconds it reads
+"learning compass" with a percentage, which rises as you turn the controller about; after
+that it reads "heading held" and the heading stops drifting. `m` turns this off and on, to
+compare.
 
 On macOS the terminal you run this in needs the Bluetooth permission. macOS asks the first
 time; you can also turn it on in System Settings → Privacy & Security → Bluetooth. On Linux
@@ -88,8 +98,14 @@ cargo run --release -p gearvr-viewer
 | Back, held for a moment | Wipe the drawing |
 | Home | Make the direction it points the new "straight ahead" |
 
-In the window, `r` recenters, `c` wipes the drawing, and `q` or Esc quits. The window's
-title shows the connection, the battery and the brush. The Bluetooth permission note above
+In the window, `r` recenters, `c` wipes the drawing, `m` turns the magnetometer off or on,
+and `q` or Esc quits. The window's title shows the connection, the battery, the brush and
+what the magnetometer is doing: "learning compass" until the controller has been turned
+about for a few seconds, then "heading held".
+
+To follow a session afterwards, `--log FILE` writes the connection, the title and, once a
+second, the heading and what has been learned about the magnetometer. `--record FILE` saves
+every packet's sensor readings as CSV. The Bluetooth permission note above
 applies here too.
 
 ### In a web page
@@ -152,6 +168,10 @@ async fn main() {
 
 `ble::Controller` gives direct control if you would rather manage the connection yourself.
 
+Call `orientation.use_magnetometer(true)` once to keep the heading from drifting. Nothing
+else changes: `update` then also learns the magnetometer's offset from the packets, which
+takes a few seconds of the controller being turned about, and holds the heading from there.
+
 Decoding and orientation tracking have no dependencies. To use them with your own Bluetooth
 code, or on a platform btleplug does not cover, turn the default feature off:
 
@@ -185,14 +205,39 @@ is drawn in
 
 ## Things to know
 
-- **It falls asleep.** Left still for about a minute, the controller drops the connection.
+- **It falls asleep.** Left still for a few minutes (five, the one time it was measured),
+  the controller drops the connection.
   The keep-alive command does not prevent this. Press any button to wake it; the library
   and both demos reconnect by themselves.
 - **One connection at a time.** If a phone, a browser tab or another program holds the
   controller, nothing else will find it.
-- **Heading drifts.** Pitch and roll are anchored by gravity, but nothing anchors the
-  heading, so it wanders slowly. Recenter when it matters. The magnetometer could fix this
-  but its readings are uncalibrated, so it is not used.
+- **Heading drifts unless the magnetometer is turned on.** Pitch and roll are anchored by
+  gravity. The heading is anchored only by the magnetometer, and only once
+  `Orientation::use_magnetometer` is on and the library has learned the magnetometer's
+  offset, which takes a few seconds of turning the controller about. Both demos
+  turn it on, and `m` turns it off again. The sensor readout page has its own filter in
+  JavaScript and does not use the magnetometer, so there the heading wanders slowly;
+  recenter when it matters.
+- **The gyroscope reads a few degrees per second at rest.** The one measured read 3 °/s.
+  `Orientation::update` learns that bias whenever the controller lies still for a second,
+  on a table for instance, and takes it off; `Orientation::gyro_bias` shows it. A hand does
+  not hold it still enough: in the recordings of a held controller the bias was never
+  learned. So a controller picked up before it connects keeps turning its heading by itself
+  until it is next put down, and gentle motion may not be enough for the magnetometer's
+  offset to be learned.
+- **The magnetometer part has not yet held the heading on a real controller.** It passes
+  against the simulator. Recordings of one real controller, turned by hand at a desk, on
+  the floor and in the air, led to two corrections: the gyroscope's resting bias (above),
+  and the magnetometer's axes, two of which point opposite to the other sensors' and were
+  read the wrong way round before. With both, the recordings give the Earth's field at its
+  real strength, about 45 µT pointing down at about 60°, and the same offset each time.
+  They still fit less well than the library asks before it trusts an offset: its mismatch
+  figure comes out at 0.23 at best where the limit is 0.2, so none of them reaches
+  "heading held". All of them were fast, or made at a desk where the field is several
+  times the Earth's. A slow recording in open air has not been made since the axes were
+  corrected. To run a recording through the library:
+  `cargo run -p gearvr-controller --example replay -- FILE`. Only the offset is corrected,
+  not each axis's own sensitivity, which costs a few degrees of heading.
 - **The model's handedness is assumed.** The axis directions the library uses match other
   open implementations and a captured packet, but have not been checked by eye against the
   real controller. If the picture turns the wrong way, that is where to look.
