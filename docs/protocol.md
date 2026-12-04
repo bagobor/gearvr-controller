@@ -60,8 +60,8 @@ heading. The library's `MagCalibrator` learns it while the controller is in use.
 The time is the controller's own clock. It counts in steps of 25 µs and starts again from
 zero at 0x19000000 µs, which is every seven minutes.
 
-For the first ten or so packets after connecting the magnetometer reading is all zeros:
-no reading yet, not a field of zero.
+For the first ten or so packets after connecting the magnetometer reading is all zeros,
+which means it has no reading yet.
 
 The gyroscope does not read zero at rest. On the one controller measured it read
 (-1.8, 2.3, -0.7) °/s lying on a table, creeping by about 0.1 °/s over five minutes as it
@@ -75,7 +75,7 @@ been checked by eye against the real controller.
 
 ## Where this comes from
 
-The protocol was worked out by others. This description leans on
+Others worked out the protocol. This description draws on
 [jsyang/gearvr-controller-webbluetooth](https://github.com/jsyang/gearvr-controller-webbluetooth)
 and [uutzinger/gearVRC](https://github.com/uutzinger/gearVRC), and on a packet captured
 from a real controller, which the library's tests decode.

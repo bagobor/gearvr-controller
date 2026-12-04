@@ -1,13 +1,13 @@
 # Architecture
 
-How the library is put together, and how the controller's data gets from its radio to
-whatever a program does with it. For the bytes themselves, see
+This page shows the library's parts and the path the controller's data takes from its
+radio to your program. For the bytes themselves, see
 [How the controller talks](protocol.md). For building, testing and publishing, see
 [Development](development.md).
 
 Everything that uses the library is called a **client** here. This repository has three:
-the terminal demo, the graphical demo, and the graphical demo's web page. They differ in
-what they draw, not in how they use the library, so the diagrams show one.
+the terminal demo, the graphical demo, and the graphical demo's web page. All three
+use the library the same way and differ in what they draw, so the diagrams show one.
 
 The diagrams use one colour per kind of thing:
 
@@ -24,8 +24,8 @@ flowchart LR
 
 ## The whole picture
 
-A client can get the controller's data in three ways. All of them end in the same place:
-a `Packet`, which the client feeds to an `Orientation`.
+A client can get the controller's data in three ways. Each ends in a `Packet`, which the
+client feeds to an `Orientation`.
 
 Arrows show which way data moves. Between the controller and a computer it is Bluetooth
 LE: packets one way, commands the other.
@@ -74,7 +74,7 @@ flowchart LR
 
 ## Inside the library
 
-The library is three layers and a simulator. Only the Bluetooth layer has dependencies,
+The library is four layers and a simulator. Only the Bluetooth layer has dependencies,
 and it sits behind the `ble` feature, which is on by default. With the feature off, the
 rest builds anywhere, including WebAssembly.
 
@@ -124,10 +124,10 @@ flowchart TB
   turned. `orientation` runs it when the magnetometer is on; it also works on its own.
 - **`sim`** produces the same bytes a controller sends, so everything above it can be
   built and tested without the hardware.
-- **`Event`** is what a connection reports. It is outside the `ble` feature on purpose: a
+- **`Event`** is what a connection reports. It sits outside the `ble` feature so that a
   client with its own connection can report with the same type.
 - **`ble`** finds the controller, connects, and keeps the connection alive. `Controller`
-  gives direct control; `events()` runs the whole thing in a background task and
+  gives direct control; `events()` runs all of it in a background task and
   reconnects by itself.
 
 ## What happens to a packet
@@ -175,10 +175,10 @@ flowchart TB
     style CLIENT fill:#2f855818,stroke:#2f8558,stroke-width:1px
 ```
 
-Things worth knowing about this path:
+Notes on this path:
 
-- The client owns the `Orientation`. The library's connection only delivers packets; it
-  does not track orientation for you.
+- The client owns the `Orientation`. The library's connection delivers packets and
+  leaves orientation tracking to the client.
 - The filter uses the samples' own timestamps for the time between steps, so a late or
   bunched delivery does not disturb it.
 - The filter uses the magnetometer only when asked to, with
@@ -234,7 +234,7 @@ sequenceDiagram
     end
 
     rect rgba(184, 69, 95, 0.14)
-        Note over Task,Ctl: The controller sleeps after about a minute left still
+        Note over Task,Ctl: The controller sleeps after a few minutes left still
         Ctl--xTask: Connection lost
         Task-->>App: Event::Disconnected
         Task-->>App: Event::Searching
@@ -242,16 +242,16 @@ sequenceDiagram
     end
 ```
 
-- The queue holds 256 events. If the client stops reading, new packets are dropped
-  instead of piling up.
+- The queue holds 256 events. If the client stops reading, the task drops new
+  packets instead of letting them pile up.
 - A short packet means the controller left sensor mode. The task sends `01 00` again, at
   most once every 5 seconds.
-- A problem that repeats, such as Bluetooth being switched off, is reported once as
-  `Event::Error`, not on every retry.
+- The task reports a problem that repeats, such as Bluetooth being switched off, once as
+  `Event::Error`.
 - Dropping the receiver stops the task, which disconnects on its way out.
-- Names and messages that come from the device are stripped of control characters and
-  cut to a fixed length before they reach the client, so a hostile device name cannot
-  send commands to a terminal.
+- The library strips control characters from names and messages that come from the
+  device and cuts them to a fixed length before they reach the client, so a hostile
+  device name cannot send commands to a terminal.
 
 ## A client with its own connection
 

@@ -31,14 +31,14 @@ from the program's own output.
 ## What has been tested
 
 - The browser demo has been used with a real controller, in Chrome on macOS.
-- The Rust packet decoder is checked against a packet captured from that controller.
-- The orientation filter, the simulator, the terminal view and the graphical demo's scene
-  are covered by tests.
+- A test decodes a packet captured from that controller with the Rust packet decoder.
+- Tests cover the orientation filter, the simulator, the terminal view and the graphical
+  demo's scene.
 - **Holding the heading with the magnetometer works against the simulator only.**
   Recordings of a real controller come close since the magnetometer's axes were put right,
   but do not get as far as holding it. See "Things to know".
-- Learning the gyroscope's bias is checked against a recording of that controller lying
-  still: its heading then stays put where it used to turn 5° a minute.
+- A test learns the gyroscope's bias from a recording of that controller lying still: its
+  heading then stays put where it used to turn 5° a minute.
 - The graphical demo has been run on macOS with the simulated controller only: as a
   desktop window, and as a web page in Chrome. The web page's Bluetooth code is copied from
   the browser demo's, but that copy has not yet been run with a real controller.
@@ -194,14 +194,13 @@ without the hardware.
 
 Without the feature the crate also builds for WebAssembly. `Event`, the type the Bluetooth
 connection reports with, stays available, so another transport can report the same way.
-The graphical demo's web page does exactly that.
+The graphical demo's web page does that.
 
-The controller's protocol (the Bluetooth service, the commands and the layout of the
-60-byte data packet) is described in
-[How the controller talks](https://github.com/bagobor/gearvr-controller/blob/main/docs/protocol.md).
-How the library is put together, and how data gets from the controller to your program,
-is drawn in
-[Architecture](https://github.com/bagobor/gearvr-controller/blob/main/docs/architecture.md).
+[How the controller talks](https://github.com/bagobor/gearvr-controller/blob/main/docs/protocol.md)
+describes the controller's protocol: the Bluetooth service, the commands and the layout of
+the 60-byte data packet.
+[Architecture](https://github.com/bagobor/gearvr-controller/blob/main/docs/architecture.md)
+draws the library's parts and the path data takes from the controller to your program.
 
 ## Things to know
 
@@ -211,12 +210,12 @@ is drawn in
   and both demos reconnect by themselves.
 - **One connection at a time.** If a phone, a browser tab or another program holds the
   controller, nothing else will find it.
-- **Heading drifts unless the magnetometer is turned on.** Pitch and roll are anchored by
-  gravity. The heading is anchored only by the magnetometer, and only once
+- **Heading drifts unless the magnetometer is turned on.** Gravity anchors pitch
+  and roll. Only the magnetometer anchors the heading, and only once
   `Orientation::use_magnetometer` is on and the library has learned the magnetometer's
   offset, which takes a few seconds of turning the controller about. Both demos
   turn it on, and `m` turns it off again. The sensor readout page has its own filter in
-  JavaScript and does not use the magnetometer, so there the heading wanders slowly;
+  JavaScript and does not use the magnetometer, so there the heading wanders;
   recenter when it matters.
 - **The gyroscope reads a few degrees per second at rest.** The one measured read 3 °/s.
   `Orientation::update` learns that bias whenever the controller lies still for a second,
@@ -236,21 +235,21 @@ is drawn in
   "heading held". All of them were fast, or made at a desk where the field is several
   times the Earth's. A slow recording in open air has not been made since the axes were
   corrected. To run a recording through the library:
-  `cargo run -p gearvr-controller --example replay -- FILE`. Only the offset is corrected,
-  not each axis's own sensitivity, which costs a few degrees of heading.
+  `cargo run -p gearvr-controller --example replay -- FILE`. The library corrects the
+  offset and leaves each axis's own sensitivity alone, which costs a few degrees of heading.
 - **The model's handedness is assumed.** The axis directions the library uses match other
   open implementations and a captured packet, but have not been checked by eye against the
-  real controller. If the picture turns the wrong way, that is where to look.
+  real controller. If the picture turns the wrong way, check the axis directions first.
 
 ## Development
 
-How to check a change, run the web pages from your own copy, redraw the pictures on this
-page, and how the library and the demo pages get published is in
-[Development](https://github.com/bagobor/gearvr-controller/blob/main/docs/development.md).
+[Development](https://github.com/bagobor/gearvr-controller/blob/main/docs/development.md)
+covers checking a change, running the web pages from your own copy, redrawing the pictures
+on this page, and publishing the library and the demo pages.
 
 ## Credits
 
-The protocol was worked out by others. This project leans on
+Others worked out the protocol. This project builds on
 [jsyang/gearvr-controller-webbluetooth](https://github.com/jsyang/gearvr-controller-webbluetooth)
 and [uutzinger/gearVRC](https://github.com/uutzinger/gearVRC).
 
