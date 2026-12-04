@@ -32,9 +32,9 @@ use ratatui::Terminal;
 /// Terminal size in characters.
 const COLUMNS: u16 = 100;
 const ROWS: u16 = 34;
-/// Seconds of simulated time before the frame is taken: the finger is on the touchpad and
-/// the touchpad is clicked.
-const MOMENT: f64 = 4.7;
+/// Seconds of simulated time before the frame is taken: the finger is on the touchpad, the
+/// touchpad is clicked, and the magnetometer has been holding the heading for a while.
+const MOMENT: f64 = 17.27;
 
 /// One character cell, in pixels. Twice as tall as wide, so braille dots land on a square grid.
 const CELL_W: f64 = 9.0;
@@ -336,7 +336,7 @@ fn main() -> ExitCode {
         None => MOMENT,
         Some(Ok(seconds)) if seconds >= 0.0 => seconds,
         Some(_) => {
-            eprintln!("The second argument is a number of seconds, for example 4.7.");
+            eprintln!("The second argument is a number of seconds, for example 17.3.");
             return ExitCode::from(2);
         }
     };
@@ -344,7 +344,7 @@ fn main() -> ExitCode {
     // The same steps `gearvr-demo --simulate` goes through, on a clock that runs instantly.
     let start = Instant::now();
     let mut app = app::App::new(true, start);
-    let mut controller = Simulator::new();
+    let mut controller = app::simulator();
     app.on_event(
         Event::Connected {
             name: Simulator::NAME.into(),

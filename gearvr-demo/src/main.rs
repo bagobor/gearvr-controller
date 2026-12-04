@@ -25,7 +25,11 @@ Usage: gearvr-demo [--simulate] [--plain]
   -h, --help   show this help
 
 Wake the controller by pressing any button on it. In the full-screen view,
-q quits and r recenters the heading.";
+q quits, r recenters the heading and m turns the magnetometer off or on.
+
+The magnetometer keeps the heading from drifting. It needs a few seconds of
+turning the controller about before it can; the top line says how far along
+that is.";
 
 /// Where controller events come from.
 enum Source {
@@ -103,7 +107,7 @@ fn main() -> ExitCode {
     };
     let source = if simulate {
         Source::Simulated {
-            controller: Simulator::new(),
+            controller: app::simulator(),
             started: Instant::now(),
             announced: false,
         }
@@ -134,6 +138,9 @@ fn main() -> ExitCode {
 fn run_screen(mut source: Source, simulated: bool) -> io::Result<()> {
     let mut terminal = ratatui::try_init()?;
     let mut app = App::new(simulated, Instant::now());
+    // When m was last seen. A held key arrives as a run of presses, and only the first
+    // of them may turn the magnetometer over.
+    let mut last_m: Option<Instant> = None;
     let result = (|| loop {
         let now = Instant::now();
         source.drain(|event| app.on_event(event, now));
@@ -150,6 +157,14 @@ fn run_screen(mut source: Source, simulated: bool) -> io::Result<()> {
                         }
                         KeyCode::Char('q') | KeyCode::Esc => return Ok(()),
                         KeyCode::Char('r') => app.recenter(Instant::now()),
+                        KeyCode::Char('m') => {
+                            let now = Instant::now();
+                            let held = Duration::from_millis(600);
+                            if last_m.is_none_or(|last| now.duration_since(last) > held) {
+                                app.toggle_magnetometer(now);
+                            }
+                            last_m = Some(now);
+                        }
                         _ => {}
                     }
                 }

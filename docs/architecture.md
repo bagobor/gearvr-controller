@@ -86,6 +86,7 @@ flowchart TB
         direction TB
         SIM["<b>sim</b><br/>Simulator: makes the bytes<br/>a controller would send"]:::library
         ORI["<b>orientation</b><br/>Orientation, Quat, Euler:<br/>which way the controller points"]:::library
+        CAL["<b>magcal</b><br/>MagCalibrator: learns the<br/>magnetometer's offset"]:::library
         EVT["<b>Event</b><br/>Searching, Connected, Packet,<br/>Disconnected, Error"]:::library
         PRO["<b>protocol</b><br/>Packet, ImuSample, Buttons, Touch,<br/>Command, the Bluetooth addresses"]:::library
     end
@@ -99,6 +100,8 @@ flowchart TB
     SIM --> ORI
     SIM --> PRO
     ORI --> PRO
+    ORI <--> CAL
+    CAL --> PRO
     EVT --> PRO
     BLE --> EVT
     BLE --> PRO
@@ -113,7 +116,12 @@ flowchart TB
 - **`protocol`** turns 60 bytes into a `Packet` and back, and knows the commands. It does
   no input or output.
 - **`orientation`** is a Madgwick filter. It takes the gyroscope and accelerometer
-  readings and keeps a quaternion for where the controller points.
+  readings and keeps a quaternion for where the controller points. It learns what the
+  gyroscope reads at rest, whenever the controller is still for a second, and takes that
+  off. Asked to, it also holds the heading with the magnetometer.
+- **`magcal`** learns the magnetometer's offset from packets of a controller in ordinary
+  use, by comparing how the readings turn with how the gyroscope says the controller
+  turned. `orientation` runs it when the magnetometer is on; it also works on its own.
 - **`sim`** produces the same bytes a controller sends, so everything above it can be
   built and tested without the hardware.
 - **`Event`** is what a connection reports. It is outside the `ble` feature on purpose: a
@@ -152,6 +160,7 @@ flowchart TB
 
     RADIO -->|"notification"| BYTES --> PARSE --> PACKET
     SAMPLES --> FILTER --> QUAT
+    MAG -.->|"if turned on"| FILTER
     QUAT --> STATE
     INPUT --> STATE
     MAG --> STATE
@@ -172,8 +181,10 @@ Things worth knowing about this path:
   does not track orientation for you.
 - The filter uses the samples' own timestamps for the time between steps, so a late or
   bunched delivery does not disturb it.
-- The magnetometer is decoded and handed over, but the filter does not use it, which is
-  why the heading drifts.
+- The filter uses the magnetometer only when asked to, with
+  `Orientation::use_magnetometer`. It then learns the magnetometer's offset from the
+  packets themselves, which takes a few seconds of turning, and from there holds the
+  heading with it. Until then, and without it, the heading drifts.
 - Packets arrive faster than most clients draw. A client that draws in frames should
   take every packet that is waiting before each frame, so the filter sees every sample.
 

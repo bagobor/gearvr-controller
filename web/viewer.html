@@ -102,6 +102,7 @@
     <button class="btn primary" id="connect" disabled>Connect controller</button>
     <button class="btn" id="recenter" disabled>Recenter</button>
     <button class="btn" id="wipe" disabled>Wipe drawing</button>
+    <button class="btn" id="compass" disabled>Magnetometer</button>
   </div>
 </header>
 <p class="note" id="note" role="status" hidden></p>
@@ -117,11 +118,12 @@
     <dt>Home</dt><dd>make where it points the new straight ahead</dd>
   </dl>
   <p>Click the picture, then R recenters and C wipes. The <a href="index.html">readout page</a> shows the raw sensor values.</p>
+  <p>The magnetometer keeps the heading from drifting. It first has to learn about this controller, which takes a few seconds of turning it about: the line under the title says "learning compass", then "heading held". The Magnetometer button, or M, turns this off and on.</p>
 </details>
 
 <script type="module">
 const $ = id => document.getElementById(id);
-const el = { status: $('status'), note: $('note'), connect: $('connect'), recenter: $('recenter'), wipe: $('wipe') };
+const el = { status: $('status'), note: $('note'), connect: $('connect'), recenter: $('recenter'), wipe: $('wipe'), compass: $('compass') };
 
 function note(text, state = '') {
   el.note.textContent = text;
@@ -150,6 +152,7 @@ async function boot() {
   }
   el.recenter.disabled = false;
   el.wipe.disabled = false;
+  el.compass.disabled = false;
   // Embedded preview panes (Electron) expose the Bluetooth API but never show a device picker.
   const embeddedPane = /\b(Claude|Electron)\//.test(navigator.userAgent);
   if (!navigator.bluetooth || embeddedPane) {
@@ -330,6 +333,7 @@ setInterval(() => {
 el.connect.addEventListener('click', () => (wantConnected ? disconnect() : connect()));
 el.recenter.addEventListener('click', () => viewer.recenter());
 el.wipe.addEventListener('click', () => viewer.clear());
+el.compass.addEventListener('click', () => viewer.magnetometer());
 
 boot();
 </script>

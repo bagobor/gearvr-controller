@@ -152,11 +152,14 @@ impl Default for Scene {
 
 impl Scene {
     pub fn new() -> Scene {
+        // The magnetometer keeps the heading, and with it the drawing, from drifting.
+        let mut orientation = Orientation::new();
+        orientation.use_magnetometer(true);
         Scene {
             link: Link::Searching,
             battery: None,
             trouble: None,
-            orientation: Orientation::new(),
+            orientation,
             last: None,
             strokes: Vec::new(),
             drawing: false,
@@ -282,6 +285,97 @@ impl Scene {
         self.trail.clear();
     }
 
+    /// Turns holding the heading with the magnetometer off, or back on.
+    pub fn toggle_magnetometer(&mut self) {
+        let on = self.orientation.mag_calibrator().is_none();
+        self.orientation.use_magnetometer(on);
+    }
+
+    /// What the magnetometer is doing for the heading, in a few words.
+    fn heading_status(&self) -> String {
+        let Some(calibrator) = self.orientation.mag_calibrator() else {
+            return "magnetometer off".into();
+        };
+        if self.orientation.heading_held() {
+            "heading held".into()
+        } else if let Some(calibration) = calibrator.calibration() {
+            let fits = |packet: &Packet| calibration.fits(packet.mag);
+            if self.last.as_ref().is_some_and(|packet| !fits(packet)) {
+                // The offset is known but this reading has the wrong strength.
+                "magnet nearby".into()
+            } else {
+                // Just connected, or the field here is too steep to tell the heading by.
+                "finding heading".into()
+            }
+        } else if calibrator.progress() < 1.0 {
+            // In steps of ten, so the status line is not rewritten all the time.
+            let tenths = (calibrator.progress() * 10.0).floor() as u32;
+            format!("learning compass {}%", tenths * 10)
+        } else {
+            "compass does not fit".into()
+        }
+    }
+
+    /// One line of numbers for a log: where the controller points, the magnetometer's
+    /// latest reading, and what has been worked out about the magnetometer.
+    // Only the desktop app keeps a log.
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    pub fn diagnostics(&self) -> String {
+        let Some(packet) = &self.last else {
+            return "no data".into();
+        };
+        let angles = self.orientation.euler();
+        let bias = match self.orientation.gyro_bias() {
+            Some(bias) => {
+                let [x, y, z] = bias.map(f32::to_degrees);
+                format!("gyro bias ({x:.1}, {y:.1}, {z:.1}) deg/s")
+            }
+            None => "gyro bias unknown".into(),
+        };
+        let [x, y, z] = packet.mag;
+        let mut line = format!(
+            "yaw {:.0} pitch {:.0} roll {:.0} deg | {bias} | reading ({x:.0}, {y:.0}, {z:.0}) uT \
+             | {}",
+            angles.yaw.to_degrees(),
+            angles.pitch.to_degrees(),
+            angles.roll.to_degrees(),
+            self.heading_status()
+        );
+        let Some(calibrator) = self.orientation.mag_calibrator() else {
+            return line;
+        };
+        match calibrator.estimate() {
+            Some(fit) => {
+                let [x, y, z] = fit.offset;
+                line += &format!(
+                    " | best fit: offset ({x:.0}, {y:.0}, {z:.0}) uT, field {:.0} uT, \
+                     turning {:.2}, spread {:.3}, mismatch {:.3}, {}",
+                    fit.field,
+                    fit.turning,
+                    fit.spread,
+                    fit.mismatch,
+                    if fit.trusted() {
+                        "trusted"
+                    } else {
+                        "not trusted"
+                    }
+                );
+            }
+            None => line += " | best fit: none yet",
+        }
+        match calibrator.calibration() {
+            Some(used) => {
+                let [x, y, z] = used.offset;
+                line += &format!(
+                    " | in use: offset ({x:.0}, {y:.0}, {z:.0}) uT, field {:.0} uT",
+                    used.field
+                );
+            }
+            None => line += " | in use: none",
+        }
+        line
+    }
+
     /// Wipes the drawing.
     pub fn clear(&mut self) {
         self.strokes.clear();
@@ -335,10 +429,11 @@ impl Scene {
                     .battery
                     .map_or(String::new(), |percent| format!(", battery {percent}%"));
                 format!(
-                    "{name}{battery} | {} brush, size {} of {}",
+                    "{name}{battery} | {} brush, size {} of {} | {}",
                     BRUSHES[self.brush].0,
                     self.size + 1,
-                    SIZES.len()
+                    SIZES.len(),
+                    self.heading_status()
                 )
             }
         }
@@ -769,13 +864,68 @@ mod tests {
         assert!(scene.pointer().is_none());
         assert_eq!(
             scene.title(),
-            "Gear VR Controller(AB12), battery 80% | yellow brush, size 3 of 5"
+            "Gear VR Controller(AB12), battery 80% | yellow brush, size 3 of 5 | learning compass 0%"
         );
         scene.on_event(Event::Packet(still(Buttons::NONE)), 0.1);
         let pointer = scene.pointer().unwrap();
         // Lying flat and untouched, it points straight ahead, a touch above level because
         // the nose sits above the centre.
         assert!(pointer.hit[1] > 0.999, "{pointer:?}");
+    }
+
+    #[test]
+    fn the_title_says_what_the_magnetometer_is_doing() {
+        let (scene, _) = watched(2.0);
+        assert!(
+            scene.title().contains("| learning compass "),
+            "{}",
+            scene.title()
+        );
+
+        let (mut scene, mut controller) = watched(10.0);
+        assert!(
+            scene.title().ends_with("| heading held"),
+            "{}",
+            scene.title()
+        );
+
+        scene.toggle_magnetometer();
+        advance(&mut scene, &mut controller, 11.0);
+        assert!(
+            scene.title().ends_with("| magnetometer off"),
+            "{}",
+            scene.title()
+        );
+
+        scene.toggle_magnetometer();
+        assert!(
+            scene.title().ends_with("| learning compass 0%"),
+            "{}",
+            scene.title()
+        );
+    }
+
+    #[test]
+    fn the_diagnostics_show_the_magnetometer_being_learned() {
+        assert_eq!(Scene::new().diagnostics(), "no data");
+
+        let (scene, _) = watched(0.5);
+        let early = scene.diagnostics();
+        assert!(early.contains("| learning compass 0% |"), "{early}");
+        // The simulated controller is never still, so there is nothing to tell its bias by.
+        assert!(
+            early.contains("deg | gyro bias unknown | reading ("),
+            "{early}"
+        );
+        assert!(early.ends_with("| in use: none"), "{early}");
+
+        let (scene, _) = watched(10.0);
+        let later = scene.diagnostics();
+        assert!(
+            later.contains("| heading held | best fit: offset ("),
+            "{later}"
+        );
+        assert!(later.contains(", trusted | in use: offset ("), "{later}");
     }
 
     #[test]

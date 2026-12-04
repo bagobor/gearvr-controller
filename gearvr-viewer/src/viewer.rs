@@ -284,6 +284,7 @@ impl<P: Platform> ApplicationHandler<Opened> for Viewer<P> {
                         "q" if P::CAN_QUIT => event_loop.exit(),
                         "r" => self.scene.recenter(),
                         "c" => self.scene.clear(),
+                        "m" => self.scene.toggle_magnetometer(),
                         _ => {}
                     },
                     _ => {}
